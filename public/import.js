@@ -50,8 +50,16 @@
       }
     }
 
-    if (data.items !== undefined && !Array.isArray(data.items)) {
-      errors.push('Invalid "items" field: expected an array.');
+    if (data.items !== undefined) {
+      if (!Array.isArray(data.items)) {
+        errors.push('Invalid "items" field: expected an array.');
+      } else {
+        for (var j = 0; j < data.items.length; j++) {
+          if (!isPlainObject(data.items[j])) {
+            errors.push('Item at index ' + j + ' is not an object.');
+          }
+        }
+      }
     }
 
     return errors;

@@ -76,3 +76,9 @@ test('parseReportText gives a clear error for empty files', () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /empty/);
 });
+
+test('validateReport requires every item to be an object', () => {
+  const errors = importer.validateReport({ title: 'T', items: [{}, 'x', null, []] });
+  assert.equal(errors.length, 3);
+  assert.match(errors[0], /index 1/);
+});
