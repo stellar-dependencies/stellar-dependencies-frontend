@@ -5,11 +5,12 @@
  * against spreadsheet formula injection.
  */
 
-const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@'];
+// OWASP also lists tab and carriage return as formula-trigger characters.
+const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r'];
 
 /**
  * Neutralize spreadsheet formula injection by prefixing cells whose first
- * character is one of `=`, `+`, `-`, or `@` with a single quote.
+ * character is one of `=`, `+`, `-`, `@`, tab or carriage return with a single quote.
  *
  * @param {string} value
  * @returns {string}

@@ -71,3 +71,8 @@ test('toCsv protects against formula injection', () => {
 test('toCsv handles empty input', () => {
   assert.equal(toCsv([]), '');
 });
+
+test('neutralizes leading tab and carriage return', () => {
+  assert.equal(neutralizeFormula('\t=1'), "'\t=1");
+  assert.equal(quoteField('\r=1'), "\"'\r=1\"");
+});
