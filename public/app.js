@@ -759,7 +759,13 @@ export function getState() {
       if (controller.signal.aborted) {
         return;
       }
-      renderResults(results);
+      setPackages(results);
+      window.ReportView.setReport({
+        packages: [],
+        lookups: failures.map(function (failure) {
+          return { name: failure.name, failed: true, reason: failure.message };
+        })
+      });
       if (failures.length > 0) {
         var summary = failures.length + ' package(s) could not be loaded.';
         announce('Scan complete. ' + results.length + ' of ' + names.length + ' packages loaded. ' + summary);
@@ -788,6 +794,101 @@ export function getState() {
   // Initialisation
   // ---------------------------------------------------------------------------
 
+  var controls = null;
+
+  function currentItems() {
+    var shortlist = getState().shortlist;
+    return getState().packages.map(function (pkg) {
+      return Object.assign({}, pkg, { selected: isShortlisted(shortlist, pkg) });
+    });
+  }
+
+  function refreshResults() {
+    if (controls) {
+      controls.apply();
+    } else {
+      renderResults(currentItems());
+    }
+  }
+
+  function initResultsControls() {
+    var mount = $('results-controls');
+    if (window.ResultsControls && mount) {
+      controls = new window.ResultsControls.ResultsControls({
+        container: mount,
+        getItems: currentItems,
+        onChange: function (items) {
+          // Nothing to show before the first scan, sample load or import.
+          if (items.length === 0 && getState().packages.length === 0) {
+            resetResults();
+            return;
+          }
+          renderResults(items);
+        }
+      });
+    }
+    appHooks.refreshResults = refreshResults;
+  }
+
+  function initShortlistActions() {
+    var sample = $('try-sample-data');
+    if (sample) {
+      sample.addEventListener('click', function () {
+        loadSampleData();
+        window.ReportView.setReport({ packages: [], lookups: [] });
+        announce('Loaded fictional sample data. No network requests were made.');
+      });
+    }
+    var clear = $('clear-shortlist');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        clearShortlist();
+        var out = $('export-output');
+        if (out) {
+          out.textContent = '';
+        }
+      });
+    }
+    var exportJson = $('export-shortlist');
+    if (exportJson) {
+      exportJson.addEventListener('click', function () {
+        publishExport('json');
+      });
+    }
+    var exportCsv = $('export-shortlist-csv');
+    if (exportCsv) {
+      exportCsv.addEventListener('click', function () {
+        publishExport('csv');
+      });
+    }
+  }
+
+  function publishExport(format) {
+    var output = exportCurrentShortlist(format);
+    var target = $('export-output');
+    if (target) {
+      target.textContent = output;
+    }
+    if (getState().shortlist.length === 0) {
+      announce('The shortlist is empty; nothing to download.');
+      return;
+    }
+    downloadText('shortlist.' + format, output, format === 'csv' ? 'text/csv' : 'application/json');
+    announce('Exported ' + getState().shortlist.length + ' package(s) as ' + format.toUpperCase() + '.');
+  }
+
+  function downloadText(filename, text, mime) {
+    if (typeof Blob === 'undefined' || !URL.createObjectURL) {
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+    var link = el('a', { attrs: { href: url, download: filename } });
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  }
+
   function init() {
     ui.container = $('scan');
     ui.input = $('package-input');
@@ -814,7 +915,13 @@ export function getState() {
     }
     if (ui.container) {
       ui.container.setAttribute('data-scan-status', 'idle');
+      ui.container.addEventListener('submit', function (event) {
+        event.preventDefault();
+      });
     }
+
+    initResultsControls();
+    initShortlistActions();
 
     if (ui.scanButton) {
       ui.scanButton.addEventListener('click', function (event) {
