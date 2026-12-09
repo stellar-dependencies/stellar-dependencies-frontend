@@ -86,3 +86,8 @@ test('null and undefined become empty cells', () => {
   assert.equal(quoteField(null), '');
   assert.equal(quoteField(undefined), '');
 });
+
+test('toCsv supports a custom line ending', () => {
+  const csv = toCsv([{ a: 1 }, { a: 2 }], { columns: ['a'], lineEnding: '\n' });
+  assert.equal(csv, 'a\n1\n2');
+});

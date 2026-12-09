@@ -75,11 +75,12 @@ function serializeRow(row) {
  * @param {string[]} [options.columns] - Column keys/order for object entries.
  * @param {string[]} [options.headers] - Header row labels. Defaults to `columns`.
  * @param {boolean} [options.includeHeader=true] - Whether to emit a header row.
+ * @param {string} [options.lineEnding='\r\n'] - Line separator between rows.
  * @returns {string} CSV content with CRLF line endings.
  */
 function toCsv(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : [];
-  const { includeHeader = true } = options;
+  const { includeHeader = true, lineEnding = '\r\n' } = options;
 
   let columns = options.columns;
   if (!columns) {
@@ -106,7 +107,7 @@ function toCsv(entries, options = {}) {
     }
   }
 
-  return rows.join('\r\n');
+  return rows.join(lineEnding);
 }
 
 export { toCsv, quoteField, serializeRow, neutralizeFormula };
