@@ -209,4 +209,13 @@ if (isMain) {
     console.log(`Static server running at http://localhost:${PORT}/`);
     console.log(`Serving files from ${PUBLIC_DIR}`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`Received ${signal}, shutting down.`);
+    server.close(() => process.exit(0));
+    // Do not hang forever on lingering keep-alive connections.
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
