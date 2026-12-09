@@ -66,3 +66,13 @@ test('parseReportText lists validation errors', () => {
   assert.match(result.error, /not a valid report export/);
   assert.match(result.error, /title/);
 });
+
+test('parseReportText tolerates a leading UTF-8 BOM', () => {
+  assert.equal(importer.parseReportText('﻿{"title":"R"}').ok, true);
+});
+
+test('parseReportText gives a clear error for empty files', () => {
+  const result = importer.parseReportText('  \n ');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /empty/);
+});

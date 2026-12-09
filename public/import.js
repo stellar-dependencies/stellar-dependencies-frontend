@@ -65,6 +65,13 @@
    */
   function parseReportText(text) {
     var data;
+    // Editors and exporters sometimes prepend a UTF-8 BOM, which JSON.parse rejects.
+    text = String(text).replace(/^\uFEFF/, '');
+
+    if (text.trim() === '') {
+      return { ok: false, error: 'The selected file is empty.' };
+    }
+
     try {
       data = JSON.parse(text);
     } catch (err) {
