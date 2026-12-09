@@ -760,12 +760,9 @@ export function getState() {
         return;
       }
       setPackages(results);
-      window.ReportView.setReport({
-        packages: [],
-        lookups: failures.map(function (failure) {
-          return { name: failure.name, failed: true, reason: failure.message };
-        })
-      });
+      showFailures(failures.map(function (failure) {
+        return { name: failure.name, reason: failure.message };
+      }));
       if (failures.length > 0) {
         var summary = failures.length + ' package(s) could not be loaded.';
         announce('Scan complete. ' + results.length + ' of ' + names.length + ' packages loaded. ' + summary);
@@ -835,7 +832,7 @@ export function getState() {
     if (sample) {
       sample.addEventListener('click', function () {
         loadSampleData();
-        window.ReportView.setReport({ packages: [], lookups: [] });
+        showFailures([]);
         announce('Loaded fictional sample data. No network requests were made.');
       });
     }
@@ -859,6 +856,65 @@ export function getState() {
     if (exportCsv) {
       exportCsv.addEventListener('click', function () {
         publishExport('csv');
+      });
+    }
+  }
+
+  var lastFailures = [];
+
+  function initCaveat() {
+    var target = $('metadata-caveat');
+    var caveat = window.AppCopy && window.AppCopy.metadataCaveat;
+    if (target && caveat) {
+      target.textContent = caveat.text + ' ' + caveat.installedVersionNote;
+    }
+  }
+
+  // Report JSON round-trips: export writes `items`, import reads it back.
+  function buildReportExport() {
+    return {
+      title: 'DependencyLens report',
+      generatedAt: new Date().toISOString(),
+      items: getState().packages,
+      failures: lastFailures
+    };
+  }
+
+  function showFailures(failures) {
+    lastFailures = failures;
+    window.ReportView.setReport({
+      packages: [],
+      lookups: failures.map(function (failure) {
+        return { name: failure.name, failed: true, reason: failure.reason || failure.message };
+      })
+    });
+  }
+
+  function loadImportedReport(data) {
+    var items = Array.isArray(data.items) ? data.items : [];
+    setPackages(items);
+    showFailures(Array.isArray(data.failures) ? data.failures : []);
+    announce('Imported "' + data.title + '" with ' + items.length + ' package(s). No network requests were made.');
+  }
+
+  function initReportImportExport() {
+    var mount = $('import-mount');
+    if (mount && window.ReportImport) {
+      var control = window.ReportImport.createImportControl({
+        errorContainer: $('import-error'),
+        onLoad: loadImportedReport
+      });
+      mount.appendChild(control.element);
+    }
+    var exportReport = $('export-report');
+    if (exportReport) {
+      exportReport.addEventListener('click', function () {
+        if (getState().packages.length === 0 && lastFailures.length === 0) {
+          announce('There is no report to export yet.');
+          return;
+        }
+        downloadText('report.json', JSON.stringify(buildReportExport(), null, 2), 'application/json');
+        announce('Report exported as JSON.');
       });
     }
   }
@@ -922,6 +978,8 @@ export function getState() {
 
     initResultsControls();
     initShortlistActions();
+    initReportImportExport();
+    initCaveat();
 
     if (ui.scanButton) {
       ui.scanButton.addEventListener('click', function (event) {
