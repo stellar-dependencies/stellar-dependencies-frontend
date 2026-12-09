@@ -90,3 +90,10 @@ test('parseReportText caps the number of listed errors', () => {
   assert.match(result.error, /and 15 more problem/);
   assert.equal(result.error.split('\n').length, 1 + 5 + 1);
 });
+
+test('describeSizeError reports sizes in megabytes', () => {
+  assert.equal(
+    importer.describeSizeError(7.25 * 1024 * 1024),
+    'File is too large (7.3 MB). Maximum allowed size is 5.0 MB.'
+  );
+});

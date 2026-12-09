@@ -119,6 +119,17 @@
     container.hidden = true;
   }
 
+  function formatMegabytes(bytes) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function describeSizeError(size) {
+    return (
+      'File is too large (' + formatMegabytes(size) + '). Maximum allowed size is ' +
+      formatMegabytes(MAX_FILE_SIZE) + '.'
+    );
+  }
+
   function handleFile(file, options) {
     var errorContainer = options.errorContainer;
     var onLoad = options.onLoad;
@@ -130,14 +141,7 @@
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      showError(
-        errorContainer,
-        'File is too large (' +
-          Math.round(file.size / 1024) +
-          ' KB). Maximum allowed size is ' +
-          Math.round(MAX_FILE_SIZE / 1024) +
-          ' KB.'
-      );
+      showError(errorContainer, describeSizeError(file.size));
       return;
     }
 
@@ -222,6 +226,7 @@
     MAX_FILE_SIZE: MAX_FILE_SIZE,
     validateReport: validateReport,
     parseReportText: parseReportText,
+    describeSizeError: describeSizeError,
     handleFile: handleFile,
     createImportControl: createImportControl
   };
