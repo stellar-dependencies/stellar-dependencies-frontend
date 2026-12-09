@@ -151,7 +151,44 @@ function isShortlisted(items, item) {
   return (Array.isArray(items) ? items : []).some((entry) => shortlistKey(entry) === key);
 }
 
+/**
+ * Parse a shortlist JSON export (as produced by `exportShortlist`).
+ *
+ * Never throws: invalid input yields `{ ok: false, error }`. Entries without a
+ * non-empty name are skipped and counted in `skipped`.
+ *
+ * @param {string} jsonText
+ * @returns {{ ok: true, items: Array<{ name: string, version: string }>, skipped: number }
+ *   | { ok: false, error: string }}
+ */
+function parseShortlist(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch (err) {
+    return { ok: false, error: 'The shortlist is not valid JSON.' };
+  }
+
+  if (!Array.isArray(data)) {
+    return { ok: false, error: 'The shortlist must be a JSON array.' };
+  }
+
+  const items = [];
+  let skipped = 0;
+  for (const entry of data) {
+    const name = text(entry, 'name');
+    if (!entry || typeof entry !== 'object' || !name) {
+      skipped += 1;
+      continue;
+    }
+    items.push({ name, version: text(entry, 'version') });
+  }
+
+  return { ok: true, items: deduplicateShortlist(items), skipped };
+}
+
 export {
+  parseShortlist,
   shortlistKey,
   deduplicateShortlist,
   exportShortlist,

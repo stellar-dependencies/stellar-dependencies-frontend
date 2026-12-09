@@ -9,6 +9,7 @@ import {
   removeFromShortlist,
   toggleShortlistItem,
   isShortlisted,
+  parseShortlist,
 } from '../public/shortlist.js';
 
 test('shortlistKey combines name and version', () => {
@@ -108,4 +109,29 @@ test('CSV export neutralizes formula-like package names', () => {
 
 test('CSV export of an empty shortlist keeps the header only', () => {
   assert.equal(exportShortlist([], { format: 'csv' }), 'name,version');
+});
+
+test('parseShortlist round-trips an export', () => {
+  const exported = exportShortlist([{ name: 'a', version: '1' }, { name: 'b', version: '2' }]);
+  const parsed = parseShortlist(exported);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.items, [
+    { name: 'a', version: '1' },
+    { name: 'b', version: '2' },
+  ]);
+  assert.equal(parsed.skipped, 0);
+});
+
+test('parseShortlist reports invalid JSON and non-arrays', () => {
+  assert.equal(parseShortlist('{nope').ok, false);
+  assert.equal(parseShortlist('{"a":1}').ok, false);
+});
+
+test('parseShortlist skips entries without a name and dedupes', () => {
+  const parsed = parseShortlist(
+    JSON.stringify([{ name: 'a', version: '1' }, { name: 'a', version: '1' }, { version: '3' }, 7, null])
+  );
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.items.length, 1);
+  assert.equal(parsed.skipped, 3);
 });
