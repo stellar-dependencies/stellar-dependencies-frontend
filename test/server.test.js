@@ -81,3 +81,14 @@ test('HEAD returns headers and no body', async () => {
   assert.equal(res.headers.get('content-length'), String('console.log(1)'.length));
   assert.equal(await res.text(), '');
 });
+
+test('sends baseline security headers on files and errors', async () => {
+  for (const url of [`${base}/app.js`, `${base}/`]) {
+    const res = await fetch(url);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  }
+  const denied = await fetch(`${base}/`, { method: 'DELETE' });
+  assert.equal(denied.headers.get('x-content-type-options'), 'nosniff');
+});
