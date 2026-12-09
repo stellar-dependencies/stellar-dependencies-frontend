@@ -81,17 +81,58 @@ Click **Try sample data** to explore the UI offline. To scan real packages, run 
 
 Real scans need the backend running and reachable at `apiBaseUrl` (see below).
 
+## Backend API contract
+
+For each package name you scan, the UI sends `GET {apiBaseUrl}/api/packages/{encoded name}` with `Accept: application/json` and expects a JSON object. Fields the UI reads (all optional except `name`):
+
+| Field | Used for |
+| --- | --- |
+| `name` | Package name (required to add it to the shortlist) |
+| `version` | Shown next to the name; part of the shortlist key |
+| `license` | Shown, sortable and filterable |
+| `description`, `maintainer` | Shown as plain text |
+| `repository` | Shown as a publisher-reported lead; linked only if it is an `https:` URL |
+| `homepage` | Linked only if it is an `https:` URL |
+
+Any non-2xx response, or a network error, is recorded as a failed lookup for that package; the others still complete. If the API is on a different origin, the backend must allow the UI's origin via CORS.
+
+### Report file format
+
+**Export report JSON** writes, and **Import** reads, this shape (`title` is required; everything else is optional):
+
+```json
+{
+  "title": "DependencyLens report",
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "items": [{ "name": "sample-logger", "version": "0.8.3", "license": "ISC" }],
+  "failures": [{ "name": "broken", "reason": "Lookup failed for broken (404)" }]
+}
+```
+
+Files over 5 MB, invalid JSON and malformed structures are rejected with an error message; nothing is sent over the network.
+
 ## Local development
 
 `npm start` runs a small static server written for Node 22 using only the standard library, so **no `npm install` is required**. It serves the contents of `public/` as the site root.
 
-- **Listening.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`.
+- **Listening.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`. `PORT` must be an integer from 0 to 65535; invalid values fall back to `3000`.
 - **Path traversal.** Request paths are resolved inside `public/`; any attempt to escape that directory (for example `../` sequences or encoded variants such as `..%2f`) is rejected with `403 Forbidden`.
 - **Headers.** Responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. `HEAD` requests return headers only.
-- **Port.** `PORT` must be an integer from 0 to 65535; invalid values fall back to `3000`. The server shuts down cleanly on `SIGINT`/`SIGTERM`.
+- **Shutdown.** The server shuts down cleanly on `SIGINT`/`SIGTERM`.
 - **SPA fallback.** Unknown paths that do not map to a file are served `index.html` with `200 OK`, matching the production SPA fallback described under [Hosting](#hosting).
 
 Reports are returned by the backend to the requesting browser and are not persisted; export them to retain them, and use the local import to reload an export later.
+
+This server is for local development. For production, publish `public/` to a static host (see [Hosting](#hosting)).
+
+## Testing
+
+```sh
+npm test         # unit tests in test/, using node:test (no install needed)
+npm run check    # syntax check
+```
+
+The tests cover CSV serialization and formula-injection protection, shortlist helpers and exports, API URL resolution, runtime config, the wording guard in `copy.js`, report import validation, the static server (traversal, headers, HEAD, SPA fallback) and that `index.html` references only files and element ids that exist. CI runs both commands on every push and pull request.
 
 ## Security: untrusted package metadata
 
