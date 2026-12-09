@@ -60,3 +60,8 @@ test('getApiBaseUrl is same-origin when unconfigured and does not warn', () => {
     console.warn = original;
   }
 });
+
+test('apiUrl tolerates an empty path', () => {
+  assert.equal(copy.apiUrl(''), '');
+  assert.equal(copy.apiUrl(), '');
+});
