@@ -10,6 +10,34 @@ This repository is one of three:
 - **stellar-dependencies-backend**: API and GitHub/npm scanner
 - **stellar-dependencies-contract**: optional Solidity `ShortlistRegistry`
 
+## Quick start
+
+Requires Node 22 or newer. There are no dependencies to install.
+
+```sh
+git clone https://github.com/stellar-dependencies/stellar-dependencies-frontend.git
+cd stellar-dependencies-frontend
+npm start        # http://localhost:3000
+```
+
+Click **Try sample data** to explore the UI offline. To scan real packages, run the backend and set `apiBaseUrl` as described in [API base URL configuration](#api-base-url-configuration).
+
+## Contents
+
+- [Included features](#included-features)
+- [Project structure](#project-structure)
+- [Using the UI](#using-the-ui)
+- [Backend API contract](#backend-api-contract)
+- [Local development](#local-development)
+- [Testing](#testing)
+- [Security: untrusted package metadata](#security-untrusted-package-metadata)
+- [Hosting](#hosting)
+- [API base URL configuration](#api-base-url-configuration)
+- [Content-Security-Policy](#content-security-policy)
+- [Accessibility](#accessibility)
+- [Troubleshooting](#troubleshooting)
+- [Contributing and license](#contributing-and-license)
+
 ## Included features
 
 - Responsive interface, search and package selection.
