@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { toCsv, quoteField, neutralizeFormula } from '../public/csv.js';
+
+test('plain fields are not quoted', () => {
+  assert.equal(quoteField('hello'), 'hello');
+  assert.equal(quoteField('world 123'), 'world 123');
+});
+
+test('fields with commas are quoted', () => {
+  assert.equal(quoteField('a,b'), '"a,b"');
+});
+
+test('fields with double quotes are quoted and quotes doubled', () => {
+  assert.equal(quoteField('say "hi"'), '"say ""hi"""');
+});
+
+test('fields with newlines are quoted', () => {
+  assert.equal(quoteField('line1\nline2'), '"line1\nline2"');
+  assert.equal(quoteField('line1\r\nline2'), '"line1\r\nline2"');
+});
+
+test('neutralizes formula injection for =, +, - and @', () => {
+  assert.equal(neutralizeFormula('=SUM(A1:A2)'), "'=SUM(A1:A2)");
+  assert.equal(neutralizeFormula('+1'), "'+1");
+  assert.equal(neutralizeFormula('-1'), "'-1");
+  assert.equal(neutralizeFormula('@SUM'), "'@SUM");
+});
+
+test('neutralized fields are still quoted when needed', () => {
+  assert.equal(quoteField('=a,b'), '"\'=a,b"');
+  assert.equal(quoteField('=say "hi"'), '"\'=say ""hi"""');
+});
+
+test('toCsv emits header row and CRLF line endings', () => {
+  const csv = toCsv(
+    [
+      { name: 'Alice', score: 10 },
+      { name: 'Bob', score: 20 },
+    ],
+    { columns: ['name', 'score'] }
+  );
+  assert.equal(csv, 'name,score\r\nAlice,10\r\nBob,20');
+});
+
+test('toCsv can omit header row', () => {
+  const csv = toCsv([{ name: 'Alice' }], { columns: ['name'], includeHeader: false });
+  assert.equal(csv, 'Alice');
+});
+
+test('toCsv handles array entries', () => {
+  const csv = toCsv(
+    [
+      ['a', 'b,c'],
+      ['d', 'e'],
+    ],
+    { includeHeader: false }
+  );
+  assert.equal(csv, 'a,"b,c"\r\nd,e');
+});
+
+test('toCsv protects against formula injection', () => {
+  const csv = toCsv([{ value: '=1+1' }, { value: '+1' }, { value: '-1' }, { value: '@x' }], {
+    columns: ['value'],
+    includeHeader: false,
+  });
+  assert.equal(csv, "'=1+1\r\n'+1\r\n'-1\r\n'@x");
+});
+
+test('toCsv handles empty input', () => {
+  assert.equal(toCsv([]), '');
+});
