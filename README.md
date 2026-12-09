@@ -24,11 +24,19 @@ This repository is one of three:
 ## Project structure
 
 - `public/`: HTML, styles, browser logic and exports.
-- `scripts/serve.js`: zero-dependency local static server for `public/`.
+  - `config.js`: runtime configuration (`DEPENDENCYLENS_CONFIG.apiBaseUrl`).
+  - `api-url.js`: API base URL resolution and URL building.
+  - `shortlist.js`: pure shortlist helpers (dedupe, add/remove, JSON/CSV export, import parsing, offline sample data).
+  - `csv.js`: RFC 4180 CSV serialization with spreadsheet formula-injection protection.
+  - `copy.js`: shared UI wording, including a guard against implying verified ownership.
+  - `import.js`: local report JSON import and validation.
+- `server.js`: zero-dependency local static server for `public/`.
+- `test/`: unit tests, run with Node's built-in test runner.
 
 ```sh
 npm start       # serve public/ locally at http://localhost:3000
 npm run check   # JavaScript syntax check
+npm test        # run the unit tests
 ```
 
 ## Local development
