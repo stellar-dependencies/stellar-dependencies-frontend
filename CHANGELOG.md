@@ -12,6 +12,10 @@
 - `results-controls.js` no longer throws when refreshing license options.
 - `import.js` accepts BOM-prefixed JSON, validates report items and reports sizes in MB.
 
+### Docs
+
+- README rewritten: quick start, contents, accurate features, backend API contract, report format, testing and troubleshooting.
+
 ### Added
 
 - `api-url.js` shared base URL resolution.
