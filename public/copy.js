@@ -94,11 +94,18 @@
     return result;
   }
 
+  // Match whole words/phrases only, so e.g. "unverified" or "ownership
+  // disclaimer" are not mistaken for claims of verification or ownership.
+  function containsTerm(text, term) {
+    var pattern = new RegExp('(^|[^a-z])' + term.replace(/ /g, '\\s+') + '([^a-z]|$)');
+    return pattern.test(text);
+  }
+
   function findForbiddenTerm(text) {
     var scrubbed = stripAllowedPhrases(text);
     for (var i = 0; i < FORBIDDEN_TERMS.length; i++) {
       var term = FORBIDDEN_TERMS[i];
-      if (scrubbed.indexOf(term) !== -1) {
+      if (containsTerm(scrubbed, term)) {
         return term;
       }
     }

@@ -31,3 +31,9 @@ test('findForbiddenTerm allows correct disclaimers', () => {
   assert.equal(copy.findForbiddenTerm('This is not proof of ownership.'), null);
   assert.equal(copy.findForbiddenTerm('It has not been verified.'), null);
 });
+
+test('findForbiddenTerm matches whole words only', () => {
+  assert.equal(copy.findForbiddenTerm('Unverified lead to review'), null);
+  assert.equal(copy.findForbiddenTerm('Ownership is unknown'), null);
+  assert.equal(copy.findForbiddenTerm('A verified repo.'), 'verified');
+});
