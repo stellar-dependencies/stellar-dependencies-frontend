@@ -42,3 +42,8 @@ test('validateReport checks each section', () => {
   });
   assert.equal(errors.length, 3);
 });
+
+test('import module exposes no network helpers (import is offline)', () => {
+  assert.equal(importer.getApiBaseUrl, undefined);
+  assert.equal(importer.buildApiUrl, undefined);
+});
