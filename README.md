@@ -43,8 +43,10 @@ npm test        # run the unit tests
 
 `npm start` runs a small static server written for Node 22 using only the standard library, so **no `npm install` is required**. It serves the contents of `public/` as the site root.
 
-- **Port.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`.
-- **Path traversal.** Request paths are resolved inside `public/`; any attempt to escape that directory (for example `../` sequences or encoded variants) is rejected with `403 Forbidden`.
+- **Listening.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`.
+- **Path traversal.** Request paths are resolved inside `public/`; any attempt to escape that directory (for example `../` sequences or encoded variants such as `..%2f`) is rejected with `403 Forbidden`.
+- **Headers.** Responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. `HEAD` requests return headers only.
+- **Port.** `PORT` must be an integer from 0 to 65535; invalid values fall back to `3000`. The server shuts down cleanly on `SIGINT`/`SIGTERM`.
 - **SPA fallback.** Unknown paths that do not map to a file are served `index.html` with `200 OK`, matching the production SPA fallback described under [Hosting](#hosting).
 
 Reports are returned by the backend to the requesting browser and are not persisted; export them to retain them, and use the local import to reload an export later.
