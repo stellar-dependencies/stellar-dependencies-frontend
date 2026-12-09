@@ -2,6 +2,7 @@
   'use strict';
 
   var MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+  var MAX_REPORTED_ERRORS = 5;
 
   function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -88,9 +89,13 @@
 
     var errors = validateReport(data);
     if (errors.length > 0) {
+      var shown = errors.slice(0, MAX_REPORTED_ERRORS);
+      if (errors.length > shown.length) {
+        shown.push('…and ' + (errors.length - shown.length) + ' more problem(s).');
+      }
       return {
         ok: false,
-        error: 'The selected file is not a valid report export:\n' + errors.join('\n')
+        error: 'The selected file is not a valid report export:\n' + shown.join('\n')
       };
     }
 

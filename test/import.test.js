@@ -82,3 +82,11 @@ test('validateReport requires every item to be an object', () => {
   assert.equal(errors.length, 3);
   assert.match(errors[0], /index 1/);
 });
+
+test('parseReportText caps the number of listed errors', () => {
+  const items = new Array(20).fill('bad');
+  const result = importer.parseReportText(JSON.stringify({ title: 'T', items }));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /and 15 more problem/);
+  assert.equal(result.error.split('\n').length, 1 + 5 + 1);
+});
