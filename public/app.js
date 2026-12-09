@@ -469,7 +469,7 @@ export function getState() {
       return;
     }
 
-    root.innerHTML = '';
+    root.textContent = '';
 
     if (!reportState.report) {
       root.appendChild(createEl('p', 'report-empty', 'No report loaded.'));

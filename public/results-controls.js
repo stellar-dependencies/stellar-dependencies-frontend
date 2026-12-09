@@ -318,7 +318,7 @@
       return;
     }
     var self = this;
-    this.container.innerHTML = '';
+    this.container.textContent = '';
     this.container.classList.add('results-controls');
 
     var sortField = createSelect(
