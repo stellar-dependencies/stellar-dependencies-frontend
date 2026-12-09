@@ -1,3 +1,5 @@
+import { toCsv } from './csv.js';
+
 /**
  * Pure shortlist helpers.
  *
@@ -62,19 +64,13 @@ function deduplicateShortlist(items) {
 }
 
 /**
- * Produce the export output for a shortlist.
- *
- * The items are deduplicated, then sorted by name and version (ascending) so
- * the output is deterministic. The result is a JSON string containing an
- * array of `{ name, version }` objects.
+ * Normalise, deduplicate and sort a shortlist for export.
  *
  * @param {Array<{ name?: string, version?: string }>} items
- * @returns {string}
+ * @returns {Array<{ name: string, version: string }>}
  */
-function exportShortlist(items) {
-  const deduped = deduplicateShortlist(items);
-
-  const sorted = deduped
+function normalizedRows(items) {
+  return deduplicateShortlist(items)
     .map((item) => ({ name: text(item, 'name'), version: text(item, 'version') }))
     .sort((a, b) => {
       if (a.name < b.name) return -1;
@@ -83,8 +79,27 @@ function exportShortlist(items) {
       if (a.version > b.version) return 1;
       return 0;
     });
+}
 
-  return JSON.stringify(sorted, null, 2);
+/**
+ * Produce the export output for a shortlist.
+ *
+ * The items are deduplicated, then sorted by name and version (ascending) so
+ * the output is deterministic. `json` (default) yields an array of
+ * `{ name, version }` objects; `csv` yields a `name,version` table with
+ * spreadsheet formula injection neutralised.
+ *
+ * @param {Array<{ name?: string, version?: string }>} items
+ * @param {{ format?: 'json' | 'csv' }} [options]
+ * @returns {string}
+ */
+function exportShortlist(items, options = {}) {
+  const rows = normalizedRows(items);
+
+  if (options.format === 'csv') {
+    return toCsv(rows, { columns: ['name', 'version'] });
+  }
+  return JSON.stringify(rows, null, 2);
 }
 
 /**

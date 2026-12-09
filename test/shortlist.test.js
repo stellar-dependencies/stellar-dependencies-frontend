@@ -92,3 +92,20 @@ test('toggleShortlistItem flips membership', () => {
   assert.equal(isShortlisted(added, item), true);
   assert.equal(isShortlisted(toggleShortlistItem(added, item), item), false);
 });
+
+test('exportShortlist can emit CSV with a header', () => {
+  const csv = exportShortlist(
+    [{ name: 'b', version: '1' }, { name: 'a', version: '2' }],
+    { format: 'csv' }
+  );
+  assert.equal(csv, 'name,version\r\na,2\r\nb,1');
+});
+
+test('CSV export neutralizes formula-like package names', () => {
+  const csv = exportShortlist([{ name: '=cmd', version: '1' }], { format: 'csv' });
+  assert.equal(csv, "name,version\r\n'=cmd,1");
+});
+
+test('CSV export of an empty shortlist keeps the header only', () => {
+  assert.equal(exportShortlist([], { format: 'csv' }), 'name,version');
+});
