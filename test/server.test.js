@@ -74,3 +74,10 @@ test('rejects null bytes and malformed escapes with 403', async () => {
   assert.equal(await rawGet('/app.js%00.png'), 403);
   assert.equal(await rawGet('/%E0%A4%A'), 403);
 });
+
+test('HEAD returns headers and no body', async () => {
+  const res = await fetch(`${base}/app.js`, { method: 'HEAD' });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-length'), String('console.log(1)'.length));
+  assert.equal(await res.text(), '');
+});

@@ -52,7 +52,7 @@ function sendError(res, statusCode, message) {
   res.end(body);
 }
 
-function sendFile(res, filePath) {
+function sendFile(req, res, filePath) {
   fs.stat(filePath, (statErr, stats) => {
     if (statErr || !stats.isFile()) {
       sendError(res, 404, 'Not Found');
@@ -64,6 +64,11 @@ function sendFile(res, filePath) {
       'Content-Length': stats.size,
       'Cache-Control': 'no-cache',
     });
+
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
 
     const stream = fs.createReadStream(filePath);
     stream.on('error', () => {
@@ -135,7 +140,7 @@ function handleRequest(publicDir, req, res) {
       const indexPath = path.join(resolved, 'index.html');
       fs.stat(indexPath, (indexErr, indexStats) => {
         if (!indexErr && indexStats.isFile()) {
-          sendFile(res, indexPath);
+          sendFile(req, res, indexPath);
         } else {
           sendError(res, 404, 'Not Found');
         }
@@ -144,7 +149,7 @@ function handleRequest(publicDir, req, res) {
     }
 
     if (!err && stats.isFile()) {
-      sendFile(res, resolved);
+      sendFile(req, res, resolved);
       return;
     }
 
@@ -152,7 +157,7 @@ function handleRequest(publicDir, req, res) {
     const fallback = path.join(publicDir, 'index.html');
     fs.stat(fallback, (fallbackErr, fallbackStats) => {
       if (!fallbackErr && fallbackStats.isFile()) {
-        sendFile(res, fallback);
+        sendFile(req, res, fallback);
       } else {
         sendError(res, 404, 'Not Found');
       }
