@@ -33,3 +33,7 @@ test('config ignores a non-string apiBaseUrl', () => {
   const env = runConfig({ DEPENDENCYLENS_CONFIG: { apiBaseUrl: 5 } });
   assert.equal(env.DEPENDENCYLENS_CONFIG.apiBaseUrl, '');
 });
+
+test('config documents a single DEFAULT_API_BASE_URL edit point', () => {
+  assert.match(source, /var DEFAULT_API_BASE_URL = '';/);
+});
