@@ -87,4 +87,61 @@ function exportShortlist(items) {
   return JSON.stringify(sorted, null, 2);
 }
 
-export { shortlistKey, deduplicateShortlist, exportShortlist };
+/**
+ * Add an item to a shortlist unless an item with the same key exists.
+ * Returns a new array; the input is not mutated.
+ *
+ * @param {Array<{ name?: string, version?: string }>} items
+ * @param {{ name?: string, version?: string }} item
+ * @returns {Array<{ name?: string, version?: string }>}
+ */
+function addToShortlist(items, item) {
+  return deduplicateShortlist([...(Array.isArray(items) ? items : []), item]);
+}
+
+/**
+ * Remove every item matching the given item's key. Returns a new array.
+ *
+ * @param {Array<{ name?: string, version?: string }>} items
+ * @param {{ name?: string, version?: string }} item
+ * @returns {Array<{ name?: string, version?: string }>}
+ */
+function removeFromShortlist(items, item) {
+  const key = shortlistKey(item);
+  return (Array.isArray(items) ? items : []).filter((entry) => shortlistKey(entry) !== key);
+}
+
+/**
+ * Add the item if absent, remove it if present.
+ *
+ * @param {Array<{ name?: string, version?: string }>} items
+ * @param {{ name?: string, version?: string }} item
+ * @returns {Array<{ name?: string, version?: string }>}
+ */
+function toggleShortlistItem(items, item) {
+  return isShortlisted(items, item)
+    ? removeFromShortlist(items, item)
+    : addToShortlist(items, item);
+}
+
+/**
+ * Whether an item with the same key is already in the shortlist.
+ *
+ * @param {Array<{ name?: string, version?: string }>} items
+ * @param {{ name?: string, version?: string }} item
+ * @returns {boolean}
+ */
+function isShortlisted(items, item) {
+  const key = shortlistKey(item);
+  return (Array.isArray(items) ? items : []).some((entry) => shortlistKey(entry) === key);
+}
+
+export {
+  shortlistKey,
+  deduplicateShortlist,
+  exportShortlist,
+  addToShortlist,
+  removeFromShortlist,
+  toggleShortlistItem,
+  isShortlisted,
+};

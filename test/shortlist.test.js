@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { shortlistKey, deduplicateShortlist, exportShortlist } from '../public/shortlist.js';
+import {
+  shortlistKey,
+  deduplicateShortlist,
+  exportShortlist,
+  addToShortlist,
+  removeFromShortlist,
+  toggleShortlistItem,
+  isShortlisted,
+} from '../public/shortlist.js';
 
 test('shortlistKey combines name and version', () => {
   assert.equal(shortlistKey({ name: 'left-pad', version: '1.3.0' }), 'left-pad@1.3.0');
@@ -63,4 +71,24 @@ test('exportShortlist outputs sorted, deduplicated name/version JSON', () => {
 test('exportShortlist of empty input is an empty JSON array', () => {
   assert.equal(JSON.parse(exportShortlist([])).length, 0);
   assert.equal(JSON.parse(exportShortlist(undefined)).length, 0);
+});
+
+test('addToShortlist appends new items and ignores duplicates', () => {
+  const base = [{ name: 'a', version: '1' }];
+  assert.equal(addToShortlist(base, { name: 'b', version: '1' }).length, 2);
+  assert.equal(addToShortlist(base, { name: 'a', version: '1' }).length, 1);
+  assert.equal(base.length, 1, 'input must not be mutated');
+});
+
+test('removeFromShortlist removes by key and keeps the rest', () => {
+  const base = [{ name: 'a', version: '1' }, { name: 'b', version: '1' }];
+  assert.deepEqual(removeFromShortlist(base, { name: 'a', version: '1' }), [base[1]]);
+  assert.deepEqual(removeFromShortlist(null, { name: 'a' }), []);
+});
+
+test('toggleShortlistItem flips membership', () => {
+  const item = { name: 'a', version: '1' };
+  const added = toggleShortlistItem([], item);
+  assert.equal(isShortlisted(added, item), true);
+  assert.equal(isShortlisted(toggleShortlistItem(added, item), item), false);
 });
