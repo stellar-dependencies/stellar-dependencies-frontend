@@ -514,11 +514,30 @@ export function getState() {
   // Package scanning
   // ---------------------------------------------------------------------------
 
+  // Repository mappings are publisher-reported leads, never proof of ownership.
+  function repositoryLabel() {
+    var copy = window.AppCopy && window.AppCopy.repositoryMapping;
+    return copy ? copy.label : 'Repository (publisher-reported)';
+  }
+
+  function repositoryBadge() {
+    var copy = window.AppCopy && window.AppCopy.repositoryMapping;
+    return copy ? copy.badge : 'Publisher-reported';
+  }
+
   function renderPackage(pkg) {
     var item = el('li', { className: 'package' });
 
     var name = pkg && pkg.name !== undefined && pkg.name !== null ? String(pkg.name) : '(unknown)';
-    item.appendChild(el('h3', { className: 'package-name', text: name }));
+    var heading = el('h3', { className: 'package-name', text: name });
+    if (pkg && pkg.version) {
+      heading.appendChild(el('span', { className: 'package-version', text: ' ' + String(pkg.version) }));
+    }
+    item.appendChild(heading);
+
+    if (pkg && pkg.license) {
+      item.appendChild(el('p', { className: 'package-license', text: 'License: ' + String(pkg.license) }));
+    }
 
     if (pkg && pkg.description) {
       item.appendChild(el('p', { className: 'package-description', text: String(pkg.description) }));
@@ -533,7 +552,9 @@ export function getState() {
 
     if (pkg && pkg.repository) {
       var repo = el('p', { className: 'package-repository' });
-      repo.appendChild(el('span', { text: 'Repository: ' }));
+      repo.appendChild(el('span', { text: repositoryLabel() + ': ' }));
+      repo.appendChild(el('span', { className: 'badge', text: repositoryBadge() }));
+      repo.appendChild(document.createTextNode(' '));
       repo.appendChild(safeLink(pkg.repository, String(pkg.repository), 'package-repository-link'));
       item.appendChild(repo);
     }
@@ -545,7 +566,24 @@ export function getState() {
       item.appendChild(home);
     }
 
+    if (pkg && pkg.name) {
+      item.appendChild(renderShortlistButton(pkg, name));
+    }
+
     return item;
+  }
+
+  function renderShortlistButton(pkg, name) {
+    var inList = isShortlisted(getState().shortlist, pkg);
+    var button = el('button', {
+      className: 'btn' + (inList ? '' : ' btn-primary'),
+      text: inList ? 'Remove from shortlist' : 'Add to shortlist',
+      attrs: { type: 'button', 'aria-pressed': inList ? 'true' : 'false', 'aria-label': (inList ? 'Remove ' : 'Add ') + name + (inList ? ' from' : ' to') + ' shortlist' }
+    });
+    button.addEventListener('click', function () {
+      toggleShortlist(pkg);
+    });
+    return button;
   }
 
   function clearChildren(node) {
