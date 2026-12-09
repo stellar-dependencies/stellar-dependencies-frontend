@@ -295,29 +295,27 @@ export function getState() {
   // API base URL resolution
   //
   // The backend is a separate service. Its base URL comes from `config.js`
-  // (window.API_BASE_URL) or a `<meta name="api-base-url">` tag. No host is
-  // hardcoded here; changing the backend requires only editing config.js.
+  // (DEPENDENCYLENS_CONFIG.apiBaseUrl) or a `<meta name="dependencies-api-base-url">`
+  // tag. No host is hardcoded here; changing the backend requires only editing
+  // config.js. Resolution itself lives in api-url.js.
   // ---------------------------------------------------------------------------
 
+  function apiEnv() {
+    var meta = document.querySelector(
+      'meta[name="dependencies-api-base-url"], meta[name="api-base-url"]'
+    );
+    return {
+      config: window.DEPENDENCYLENS_CONFIG || { apiBaseUrl: window.API_BASE_URL },
+      metaContent: meta ? meta.getAttribute('content') || '' : ''
+    };
+  }
+
   function resolveApiBaseUrl() {
-    var base = '';
-
-    if (typeof window !== 'undefined' && typeof window.API_BASE_URL === 'string') {
-      base = window.API_BASE_URL;
-    } else if (typeof document !== 'undefined') {
-      var meta = document.querySelector('meta[name="api-base-url"]');
-      if (meta) {
-        base = meta.getAttribute('content') || '';
-      }
-    }
-
-    return String(base).trim().replace(/\/+$/, '');
+    return apiUrl('/').replace(/\/$/, '');
   }
 
   function apiUrl(path) {
-    var base = resolveApiBaseUrl();
-    var suffix = path.charAt(0) === '/' ? path : '/' + path;
-    return base + suffix;
+    return buildApiUrlFrom(path, apiEnv());
   }
 
   // ---------------------------------------------------------------------------
