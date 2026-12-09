@@ -23,7 +23,7 @@ This repository is one of three:
 
 ## Project structure
 
-- `public/`: HTML, styles, browser logic and exports.
+- `public/`: HTML (`index.html`), styles, browser logic and exports.
   - `config.js`: runtime configuration (`DEPENDENCYLENS_CONFIG.apiBaseUrl`).
   - `api-url.js`: API base URL resolution and URL building.
   - `shortlist.js`: pure shortlist helpers (dedupe, add/remove, JSON/CSV export, import parsing, offline sample data).
@@ -38,6 +38,16 @@ npm start       # serve public/ locally at http://localhost:3000
 npm run check   # JavaScript syntax check
 npm test        # run the unit tests
 ```
+
+## Using the UI
+
+1. `npm start`, then open http://localhost:3000.
+2. **Try sample data** loads fictional packages with no network access, under a visible demo label.
+3. **Scan** looks up the npm package names you enter through the backend (`GET /api/packages/:name`, resolved against `apiBaseUrl`). Failed lookups are listed under *Lookup Failures*.
+4. Sort and filter results, then **Add to shortlist** on any package.
+5. **Export JSON / CSV** downloads the deduplicated shortlist; **Export report JSON** saves the current results, and **Import** reloads such a file locally.
+
+Real scans need the backend running and reachable at `apiBaseUrl` (see below).
 
 ## Local development
 
