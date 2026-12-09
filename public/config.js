@@ -16,10 +16,14 @@
 (function (global) {
   'use strict';
 
+  // Edit this value to point the UI at your backend (no trailing slash).
+  // Leave it empty to call the API on the same origin as the UI.
+  var DEFAULT_API_BASE_URL = '';
+
   var existing = global.DEPENDENCYLENS_CONFIG || {};
 
   var config = {
-    apiBaseUrl: typeof existing.apiBaseUrl === 'string' ? existing.apiBaseUrl : '',
+    apiBaseUrl: typeof existing.apiBaseUrl === 'string' ? existing.apiBaseUrl : DEFAULT_API_BASE_URL,
   };
 
   global.DEPENDENCYLENS_CONFIG = config;
