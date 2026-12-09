@@ -9,6 +9,17 @@
  */
 
 /**
+ * Read a property as a trimmed string; missing values become ''.
+ *
+ * @param {*} item
+ * @param {string} field
+ * @returns {string}
+ */
+function text(item, field) {
+  return item && item[field] != null ? String(item[field]).trim() : '';
+}
+
+/**
  * Build a stable deduplication key for a shortlist item.
  *
  * Items are expected to have `name` and `version` properties. Missing values
@@ -18,9 +29,7 @@
  * @returns {string}
  */
 function shortlistKey(item) {
-  const name = item && item.name != null ? String(item.name) : '';
-  const version = item && item.version != null ? String(item.version) : '';
-  return `${name}@${version}`;
+  return `${text(item, 'name')}@${text(item, 'version')}`;
 }
 
 /**
@@ -66,10 +75,7 @@ function exportShortlist(items) {
   const deduped = deduplicateShortlist(items);
 
   const sorted = deduped
-    .map((item) => ({
-      name: item && item.name != null ? String(item.name) : '',
-      version: item && item.version != null ? String(item.version) : '',
-    }))
+    .map((item) => ({ name: text(item, 'name'), version: text(item, 'version') }))
     .sort((a, b) => {
       if (a.name < b.name) return -1;
       if (a.name > b.name) return 1;
