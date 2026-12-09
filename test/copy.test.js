@@ -37,3 +37,26 @@ test('findForbiddenTerm matches whole words only', () => {
   assert.equal(copy.findForbiddenTerm('Ownership is unknown'), null);
   assert.equal(copy.findForbiddenTerm('A verified repo.'), 'verified');
 });
+
+test('getApiBaseUrl reads DEPENDENCYLENS_CONFIG and strips trailing slashes', () => {
+  globalThis.DEPENDENCYLENS_CONFIG = { apiBaseUrl: ' https://api.test// ' };
+  try {
+    assert.equal(copy.getApiBaseUrl(), 'https://api.test');
+    assert.equal(copy.apiUrl('scan'), 'https://api.test/scan');
+    assert.equal(copy.apiUrl('/scan'), 'https://api.test/scan');
+  } finally {
+    delete globalThis.DEPENDENCYLENS_CONFIG;
+  }
+});
+
+test('getApiBaseUrl is same-origin when unconfigured and does not warn', () => {
+  const original = console.warn;
+  let warned = false;
+  console.warn = () => { warned = true; };
+  try {
+    assert.equal(copy.getApiBaseUrl(), '');
+    assert.equal(warned, false);
+  } finally {
+    console.warn = original;
+  }
+});

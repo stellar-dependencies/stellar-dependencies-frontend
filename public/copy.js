@@ -38,16 +38,12 @@
   };
 
   // Resolve the API base URL from the shared config (see public/config.js).
-  // No hardcoded hosts: the backend location is configurable without code changes.
+  // No hardcoded hosts: the backend location is configurable without code
+  // changes. An empty value means "same origin", which is a valid setup.
   function getApiBaseUrl() {
-    var cfg = global.AppConfig;
-    if (cfg && typeof cfg.apiBaseUrl === 'string' && cfg.apiBaseUrl) {
-      return cfg.apiBaseUrl;
-    }
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn(
-        'AppConfig.apiBaseUrl is not set; falling back to same-origin API calls.'
-      );
+    var cfg = global.DEPENDENCYLENS_CONFIG || global.AppConfig;
+    if (cfg && typeof cfg.apiBaseUrl === 'string') {
+      return cfg.apiBaseUrl.trim().replace(/\/+$/, '');
     }
     return '';
   }
