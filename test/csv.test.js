@@ -76,3 +76,13 @@ test('neutralizes leading tab and carriage return', () => {
   assert.equal(neutralizeFormula('\t=1'), "'\t=1");
   assert.equal(quoteField('\r=1'), "\"'\r=1\"");
 });
+
+test('nested objects and arrays are serialized as JSON', () => {
+  assert.equal(quoteField(['a', 'b']), '"[""a"",""b""]"');
+  assert.equal(quoteField({ k: 1 }), '"{""k"":1}"');
+});
+
+test('null and undefined become empty cells', () => {
+  assert.equal(quoteField(null), '');
+  assert.equal(quoteField(undefined), '');
+});

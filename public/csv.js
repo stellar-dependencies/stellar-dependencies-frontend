@@ -23,6 +23,23 @@ function neutralizeFormula(value) {
 }
 
 /**
+ * Convert a cell value to a string. Nested objects and arrays are written as
+ * JSON instead of the unhelpful `[object Object]`.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function stringifyValue(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
+/**
  * Quote a single CSV field per RFC 4180: wrap fields containing commas,
  * double quotes, or newlines in double quotes and double any internal quotes.
  *
@@ -30,7 +47,7 @@ function neutralizeFormula(value) {
  * @returns {string}
  */
 function quoteField(value) {
-  let str = value === null || value === undefined ? '' : String(value);
+  let str = stringifyValue(value);
   str = neutralizeFormula(str);
 
   if (/[",\r\n]/.test(str)) {
