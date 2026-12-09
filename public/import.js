@@ -204,9 +204,7 @@
     createImportControl: createImportControl
   };
 
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = api;
-  } else {
-    window.ReportImport = api;
-  }
+  // Register on the global object (window in browsers) so the module also
+  // loads under Node for unit tests, where `window` does not exist.
+  globalThis.ReportImport = api;
 })();
