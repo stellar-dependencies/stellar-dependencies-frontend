@@ -51,21 +51,25 @@ Click **Try sample data** to explore the UI offline. To scan real packages, run 
 
 ## Project structure
 
-- `public/`: HTML (`index.html`), styles, browser logic and exports.
+- `public/`: the deployable site.
+  - `index.html`: the single page; loads the scripts below with no inline code.
   - `config.js`: runtime configuration (`DEPENDENCYLENS_CONFIG.apiBaseUrl`).
   - `api-url.js`: API base URL resolution and URL building.
+  - `app.js`: the browser app (ES module): scan, results, shortlist, report import/export.
   - `shortlist.js`: pure shortlist helpers (dedupe, add/remove, JSON/CSV export, import parsing, offline sample data).
   - `csv.js`: RFC 4180 CSV serialization with spreadsheet formula-injection protection.
   - `copy.js`: shared UI wording, including a guard against implying verified ownership.
   - `import.js`: local report JSON import and validation.
+  - `results-controls.js`: sort and filter controls.
+  - `styles.css`: styles with light and dark themes.
 - `server.js`: zero-dependency local static server for `public/`.
 - `test/`: unit tests, run with Node's built-in test runner.
 
-```sh
-npm start       # serve public/ locally at http://localhost:3000
-npm run check   # JavaScript syntax check
-npm test        # run the unit tests
-```
+| Command | What it does |
+| --- | --- |
+| `npm start` | Serve `public/` at http://localhost:3000 |
+| `npm run check` | Syntax-check every JavaScript file |
+| `npm test` | Run the unit tests |
 
 ## Using the UI
 
