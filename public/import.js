@@ -57,6 +57,31 @@
     return errors;
   }
 
+  /**
+   * Parse and validate report JSON text without touching the DOM.
+   *
+   * @param {string} text
+   * @returns {{ ok: true, data: object } | { ok: false, error: string }}
+   */
+  function parseReportText(text) {
+    var data;
+    try {
+      data = JSON.parse(text);
+    } catch (err) {
+      return { ok: false, error: 'The selected file is not valid JSON.' };
+    }
+
+    var errors = validateReport(data);
+    if (errors.length > 0) {
+      return {
+        ok: false,
+        error: 'The selected file is not a valid report export:\n' + errors.join('\n')
+      };
+    }
+
+    return { ok: true, data: data };
+  }
+
   function showError(container, message) {
     if (!container) {
       return;
@@ -111,21 +136,12 @@
         return;
       }
 
-      try {
-        data = JSON.parse(text);
-      } catch (err) {
-        showError(errorContainer, 'The selected file is not valid JSON.');
+      var parsed = parseReportText(text);
+      if (!parsed.ok) {
+        showError(errorContainer, parsed.error);
         return;
       }
-
-      var errors = validateReport(data);
-      if (errors.length > 0) {
-        showError(
-          errorContainer,
-          'The selected file is not a valid report export:\n' + errors.join('\n')
-        );
-        return;
-      }
+      data = parsed.data;
 
       try {
         onLoad(data);
@@ -185,6 +201,7 @@
   var api = {
     MAX_FILE_SIZE: MAX_FILE_SIZE,
     validateReport: validateReport,
+    parseReportText: parseReportText,
     handleFile: handleFile,
     createImportControl: createImportControl
   };

@@ -47,3 +47,22 @@ test('import module exposes no network helpers (import is offline)', () => {
   assert.equal(importer.getApiBaseUrl, undefined);
   assert.equal(importer.buildApiUrl, undefined);
 });
+
+test('parseReportText returns data for valid JSON', () => {
+  const result = importer.parseReportText('{"title":"R","items":[]}');
+  assert.equal(result.ok, true);
+  assert.equal(result.data.title, 'R');
+});
+
+test('parseReportText reports invalid JSON', () => {
+  const result = importer.parseReportText('{oops');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not valid JSON/);
+});
+
+test('parseReportText lists validation errors', () => {
+  const result = importer.parseReportText('{}');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not a valid report export/);
+  assert.match(result.error, /title/);
+});
