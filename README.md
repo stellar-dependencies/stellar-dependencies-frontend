@@ -141,6 +141,8 @@ Package names, descriptions, maintainer usernames and repository URLs come from 
 - All rendered metadata is inserted with `textContent` (or equivalent escaping); no third-party value is written through `innerHTML` or other markup sinks.
 - Only `https:` URLs are turned into links. Any other scheme (for example `javascript:`, `data:` or `http:`) is rendered as inert text.
 - Crafted metadata therefore cannot inject markup or `javascript:` links into the UI.
+- Shortlist CSV exports neutralize spreadsheet formulas (see [Included features](#included-features)).
+- The page uses no inline scripts, so the strict CSP below works unchanged.
 
 ## Hosting
 
@@ -211,12 +213,24 @@ Notes:
 
 ## Accessibility
 
-The UI targets WCAG 2.1 AA. Findings from the audit and the fixes applied:
+The UI targets WCAG 2.1 AA. It has **not** been through a formal accessibility audit, so treat the following as what is implemented, not a certification:
 
-- **Keyboard navigation.** All interactive controls (search, package selection, export buttons, sample-data toggle) are reachable and operable by keyboard; no keyboard traps.
-- **Focus order and visibility.** DOM order matches visual order, and every focusable element has a visible focus indicator (no `outline: none` without a replacement).
-- **Labels.** Inputs and buttons have programmatic labels (`<label for>`, `aria-label` or visible text); icon-only controls carry accessible names.
-- **Contrast.** Text and UI components meet AA contrast ratios (4.5:1 for body text, 3:1 for large text and UI boundaries).
-- **Results announcements.** Results and status updates are exposed through an `aria-live` region so screen readers announce them when they change.
+- **Keyboard.** Scan, cancel, sample data, add/remove, export and import are native buttons, inputs and links, reachable and operable by keyboard.
+- **Focus.** Interactive elements show a visible focus ring; `outline` is never removed without a replacement.
+- **Labels.** Inputs have `<label>`s; per-package buttons carry an `aria-label` that names the package.
+- **Announcements.** Scan progress, completion, import, export and errors are written to an `aria-live` status region, and the results list is a live region.
+- **Color scheme.** Light and dark themes follow `prefers-color-scheme`.
 
-Core flows (search, select, export) work with keyboard and screen reader.
+Please report any barrier you find as an issue.
+
+## Troubleshooting
+
+- **Blank results or "Lookup failed … (404)".** The backend is not running, `apiBaseUrl` points at the wrong place, or the route differs from the [API contract](#backend-api-contract). Check the browser's network tab.
+- **Requests blocked by the browser.** The backend must allow the UI's origin via CORS, and the CSP `connect-src` must list the API origin.
+- **`npm start` says the port is in use.** Choose another port: `PORT=8080 npm start`.
+- **Import says the file is not a valid report.** It must be JSON with a non-empty `title`; see [Report file format](#report-file-format).
+- **Scripts fail with `Cannot use import statement`.** Use Node 22 or newer; `package.json` sets `"type": "module"`.
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Released under the [MIT License](LICENSE).
