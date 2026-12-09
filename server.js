@@ -77,7 +77,7 @@ function sendFile(res, filePath) {
   });
 }
 
-function resolveSafePath(pathname) {
+function resolveSafePath(publicDir, pathname) {
   let decoded;
   try {
     decoded = decodeURIComponent(pathname);
@@ -91,9 +91,9 @@ function resolveSafePath(pathname) {
   }
 
   const normalized = decoded.replace(/\\/g, '/');
-  const resolved = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize('/' + normalized));
+  const resolved = path.resolve(publicDir, '.' + path.posix.normalize('/' + normalized));
 
-  const relative = path.relative(PUBLIC_DIR, resolved);
+  const relative = path.relative(publicDir, resolved);
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return null;
   }
@@ -101,7 +101,7 @@ function resolveSafePath(pathname) {
   return resolved;
 }
 
-function handleRequest(req, res) {
+function handleRequest(publicDir, req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     sendError(res, 405, 'Method Not Allowed');
@@ -117,7 +117,7 @@ function handleRequest(req, res) {
     return;
   }
 
-  const resolved = resolveSafePath(pathname);
+  const resolved = resolveSafePath(publicDir, pathname);
   if (resolved === null) {
     sendError(res, 403, 'Forbidden');
     return;
@@ -143,7 +143,7 @@ function handleRequest(req, res) {
     }
 
     // SPA fallback: serve public/index.html for unknown paths.
-    const fallback = path.join(PUBLIC_DIR, 'index.html');
+    const fallback = path.join(publicDir, 'index.html');
     fs.stat(fallback, (fallbackErr, fallbackStats) => {
       if (!fallbackErr && fallbackStats.isFile()) {
         sendFile(res, fallback);
@@ -157,10 +157,12 @@ function handleRequest(req, res) {
 /**
  * Create the static file server without starting it.
  *
+ * @param {{ publicDir?: string }} [options] Directory to serve (default `public/`).
  * @returns {http.Server}
  */
-export function createServer() {
-  return http.createServer(handleRequest);
+export function createServer(options = {}) {
+  const publicDir = options.publicDir || PUBLIC_DIR;
+  return http.createServer((req, res) => handleRequest(publicDir, req, res));
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
