@@ -1,195 +1,32 @@
-'use strict';
-
 // ---------------------------------------------------------------------------
-// Shortlist pure helpers (deduplication + export)
-// Extracted so they can be unit-tested with the Node test runner.
-// ---------------------------------------------------------------------------
-
-/**
- * Deduplicate a shortlist of candidates.
- *
- * Candidates are considered duplicates when they share the same `id`.
- * When duplicates are found, the first occurrence is kept and later
- * occurrences are merged into it (non-empty fields from the duplicate
- * fill in missing fields on the kept entry).
- *
- * @param {Array<Object>} shortlist
- * @returns {Array<Object>} a new deduplicated array
- */
-export function deduplicateShortlist(shortlist) {
-  if (!Array.isArray(shortlist)) {
-    return [];
-  }
-
-  const byId = new Map();
-  const order = [];
-
-  for (const entry of shortlist) {
-    if (!entry || typeof entry !== 'object') {
-      continue;
-    }
-
-    const key =
-      entry.id !== undefined && entry.id !== null
-        ? String(entry.id)
-        : `__anon__${order.length}`;
-
-    if (!byId.has(key)) {
-      byId.set(key, { ...entry });
-      order.push(key);
-      continue;
-    }
-
-    const kept = byId.get(key);
-    for (const [field, value] of Object.entries(entry)) {
-      const isEmpty =
-        kept[field] === undefined ||
-        kept[field] === null ||
-        kept[field] === '';
-      if (isEmpty && value !== undefined && value !== null && value !== '') {
-        kept[field] = value;
-      }
-    }
-  }
-
-  return order.map((key) => byId.get(key));
-}
-
-/**
- * Export a shortlist to a serialisable format.
- *
- * @param {Array<Object>} shortlist
- * @param {Object} [options]
- * @param {'json'|'csv'} [options.format='json']
- * @returns {string}
- */
-export function exportShortlist(shortlist, options = {}) {
-  const { format = 'json' } = options;
-  const rows = deduplicateShortlist(shortlist);
-
-  if (format === 'csv') {
-    return toCsv(rows);
-  }
-
-  return JSON.stringify(rows, null, 2);
-}
-
-function toCsv(rows) {
-  if (rows.length === 0) {
-    return '';
-  }
-
-  const headers = [];
-  const seen = new Set();
-  for (const row of rows) {
-    for (const key of Object.keys(row)) {
-      if (!seen.has(key)) {
-        seen.add(key);
-        headers.push(key);
-      }
-    }
-  }
-
-  const escapeCell = (value) => {
-    if (value === undefined || value === null) {
-      return '';
-    }
-    const str = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    if (/[",\n\r]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const lines = [headers.map(escapeCell).join(',')];
-  for (const row of rows) {
-    lines.push(headers.map((h) => escapeCell(row[h])).join(','));
-  }
-  return lines.join('\n');
-}
-
-// ---------------------------------------------------------------------------
-// API configuration
+// Shared modules
 //
-// The backend is a separate service. Its base URL is provided by the
-// `config.js` file (loaded before this script) via `window.API_BASE_URL`.
-// Pointing the UI at a different backend therefore requires no code change —
-// only editing `config.js` (or the corresponding meta tag).
+// Shortlist logic, CSV export and sample data live in their own modules so
+// they are unit-tested and not duplicated here.
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve the configured API base URL.
- *
- * Resolution order:
- *   1. `window.API_BASE_URL` (set by config.js)
- *   2. `<meta name="api-base-url" content="...">`
- *   3. Same-origin (empty string) as a safe fallback
- *
- * Trailing slashes are stripped so callers can safely append `/path`.
- *
- * @returns {string} the base URL without a trailing slash (may be empty)
- */
-export function getApiBaseUrl() {
-  let base = '';
+import {
+  deduplicateShortlist,
+  exportShortlist,
+  addToShortlist as addToList,
+  removeFromShortlist,
+  toggleShortlistItem,
+  isShortlisted,
+  loadSampleData as loadSampleDataset,
+} from './shortlist.js';
+import { buildApiUrl as buildApiUrlFrom } from './api-url.js';
 
-  if (typeof window !== 'undefined' && typeof window.API_BASE_URL === 'string') {
-    base = window.API_BASE_URL;
-  } else if (typeof document !== 'undefined') {
-    const meta = document.querySelector('meta[name="api-base-url"]');
-    if (meta) {
-      base = meta.getAttribute('content') || '';
-    }
-  }
-
-  return String(base).trim().replace(/\/+$/, '');
-}
-
-/**
- * Build a fully-qualified API URL for the given path.
- *
- * @param {string} path e.g. `/api/packages/foo`
- * @returns {string}
- */
-export function buildApiUrl(path) {
-  const base = getApiBaseUrl();
-  const suffix = path.startsWith('/') ? path : `/${path}`;
-  return `${base}${suffix}`;
-}
-
-// ---------------------------------------------------------------------------
-// Local sample data (fictional). No network access is ever required.
-// ---------------------------------------------------------------------------
-
-export const SAMPLE_DATA_LABEL = 'DEMO — fictional sample data';
-
-export const SAMPLE_SHORTLIST = [
-  {
-    id: 'sample-1',
-    name: 'Ada Lovelace (sample)',
-    role: 'Engineer',
-    note: 'Fictional candidate for demo purposes',
-  },
-  {
-    id: 'sample-2',
-    name: 'Grace Hopper (sample)',
-    role: 'Engineer',
-    note: 'Fictional candidate for demo purposes',
-  },
-  {
-    id: 'sample-1',
-    name: 'Ada Lovelace (sample)',
-    role: '',
-    note: 'Duplicate entry merged during dedup',
-  },
-];
+export { deduplicateShortlist, exportShortlist };
 
 // ---------------------------------------------------------------------------
 // App state
 // ---------------------------------------------------------------------------
 
-const state = {
+const appState = {
+  packages: [],
   shortlist: [],
   isSampleData: false,
+  demoLabel: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -208,9 +45,9 @@ function renderDemoLabel() {
   if (!label) {
     return;
   }
-  if (state.isSampleData) {
-    label.textContent = SAMPLE_DATA_LABEL;
-    label.hidden = false;
+  if (appState.isSampleData && appState.demoLabel) {
+    label.textContent = appState.demoLabel.text;
+    label.hidden = !appState.demoLabel.visible;
     label.setAttribute('data-demo', 'true');
   } else {
     label.textContent = '';
@@ -225,29 +62,53 @@ function renderShortlist() {
     return;
   }
 
-  const rows = deduplicateShortlist(state.shortlist);
-  container.innerHTML = '';
+  const rows = deduplicateShortlist(appState.shortlist);
+  container.textContent = '';
 
   if (rows.length === 0) {
     const empty = document.createElement('p');
-    empty.textContent = 'No candidates shortlisted yet.';
+    empty.className = 'muted';
+    empty.textContent = 'No packages shortlisted yet.';
     container.appendChild(empty);
     return;
   }
 
   const list = document.createElement('ul');
+  list.className = 'shortlist-list';
   for (const row of rows) {
     const item = document.createElement('li');
-    item.textContent = `${row.name || row.id || 'Unknown'} — ${row.role || 'No role'}`;
+    item.className = 'shortlist-item';
+    item.setAttribute('data-package', row.name);
+
+    const label = document.createElement('span');
+    label.textContent = row.version ? `${row.name}@${row.version}` : row.name;
+    item.appendChild(label);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${row.name} from shortlist`);
+    remove.addEventListener('click', () => {
+      appState.shortlist = removeFromShortlist(appState.shortlist, row);
+      renderAll();
+    });
+    item.appendChild(remove);
     list.appendChild(item);
   }
   container.appendChild(list);
 }
 
-function render() {
+// Re-render everything that depends on shortlist membership.
+function renderAll() {
   renderDemoLabel();
   renderShortlist();
+  if (appHooks.refreshResults) {
+    appHooks.refreshResults();
+  }
 }
+
+const appHooks = { refreshResults: null };
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -257,85 +118,71 @@ function render() {
  * Load the fictional sample data. Uses only local fixtures — never fetch.
  */
 export function loadSampleData() {
-  state.shortlist = SAMPLE_SHORTLIST.map((entry) => ({ ...entry }));
-  state.isSampleData = true;
-  render();
-  return state.shortlist;
+  const sample = loadSampleDataset();
+  appState.demoLabel = sample.demoLabel;
+  appState.isSampleData = true;
+  setPackages(sample.entries, { sample: true });
+  return sample.entries;
+}
+
+/**
+ * Replace the packages shown in the results list.
+ *
+ * @param {Array<object>} packages
+ * @param {{ sample?: boolean }} [options]
+ */
+export function setPackages(packages, options = {}) {
+  appState.packages = Array.isArray(packages) ? packages : [];
+  if (!options.sample) {
+    appState.isSampleData = false;
+    appState.demoLabel = null;
+  }
+  renderAll();
 }
 
 /**
  * Clear the shortlist and remove the demo label.
  */
 export function clearShortlist() {
-  state.shortlist = [];
-  state.isSampleData = false;
-  render();
+  appState.shortlist = [];
+  renderAll();
 }
 
 /**
- * Add a candidate to the shortlist.
+ * Add a package to the shortlist (ignored if already present).
  */
 export function addToShortlist(entry) {
   if (!entry || typeof entry !== 'object') {
     return;
   }
-  state.shortlist.push({ ...entry });
-  render();
+  appState.shortlist = addToList(appState.shortlist, entry);
+  renderAll();
+}
+
+/**
+ * Add or remove a package depending on whether it is shortlisted.
+ */
+export function toggleShortlist(entry) {
+  if (!entry || typeof entry !== 'object') {
+    return;
+  }
+  appState.shortlist = toggleShortlistItem(appState.shortlist, entry);
+  renderAll();
 }
 
 /**
  * Export the current shortlist.
  */
 export function exportCurrentShortlist(format = 'json') {
-  return exportShortlist(state.shortlist, { format });
+  return exportShortlist(appState.shortlist, { format });
 }
 
 export function getState() {
   return {
-    shortlist: deduplicateShortlist(state.shortlist),
-    isSampleData: state.isSampleData,
+    shortlist: deduplicateShortlist(appState.shortlist),
+    packages: appState.packages.slice(),
+    isSampleData: appState.isSampleData,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Bootstrap
-// ---------------------------------------------------------------------------
-
-function init() {
-  const sampleButton = getElement('try-sample-data');
-  if (sampleButton) {
-    sampleButton.addEventListener('click', () => {
-      loadSampleData();
-    });
-  }
-
-  const clearButton = getElement('clear-shortlist');
-  if (clearButton) {
-    clearButton.addEventListener('click', () => {
-      clearShortlist();
-    });
-  }
-
-  const exportButton = getElement('export-shortlist');
-  if (exportButton) {
-    exportButton.addEventListener('click', () => {
-      const output = exportCurrentShortlist('json');
-      const target = getElement('export-output');
-      if (target) {
-        target.textContent = output;
-      }
-    });
-  }
-
-  render();
-}
-
-if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -448,29 +295,27 @@ if (typeof document !== 'undefined') {
   // API base URL resolution
   //
   // The backend is a separate service. Its base URL comes from `config.js`
-  // (window.API_BASE_URL) or a `<meta name="api-base-url">` tag. No host is
-  // hardcoded here; changing the backend requires only editing config.js.
+  // (DEPENDENCYLENS_CONFIG.apiBaseUrl) or a `<meta name="dependencies-api-base-url">`
+  // tag. No host is hardcoded here; changing the backend requires only editing
+  // config.js. Resolution itself lives in api-url.js.
   // ---------------------------------------------------------------------------
 
+  function apiEnv() {
+    var meta = document.querySelector(
+      'meta[name="dependencies-api-base-url"], meta[name="api-base-url"]'
+    );
+    return {
+      config: window.DEPENDENCYLENS_CONFIG || { apiBaseUrl: window.API_BASE_URL },
+      metaContent: meta ? meta.getAttribute('content') || '' : ''
+    };
+  }
+
   function resolveApiBaseUrl() {
-    var base = '';
-
-    if (typeof window !== 'undefined' && typeof window.API_BASE_URL === 'string') {
-      base = window.API_BASE_URL;
-    } else if (typeof document !== 'undefined') {
-      var meta = document.querySelector('meta[name="api-base-url"]');
-      if (meta) {
-        base = meta.getAttribute('content') || '';
-      }
-    }
-
-    return String(base).trim().replace(/\/+$/, '');
+    return apiUrl('/').replace(/\/$/, '');
   }
 
   function apiUrl(path) {
-    var base = resolveApiBaseUrl();
-    var suffix = path.charAt(0) === '/' ? path : '/' + path;
-    return base + suffix;
+    return buildApiUrlFrom(path, apiEnv());
   }
 
   // ---------------------------------------------------------------------------
@@ -669,11 +514,30 @@ if (typeof document !== 'undefined') {
   // Package scanning
   // ---------------------------------------------------------------------------
 
+  // Repository mappings are publisher-reported leads, never proof of ownership.
+  function repositoryLabel() {
+    var copy = window.AppCopy && window.AppCopy.repositoryMapping;
+    return copy ? copy.label : 'Repository (publisher-reported)';
+  }
+
+  function repositoryBadge() {
+    var copy = window.AppCopy && window.AppCopy.repositoryMapping;
+    return copy ? copy.badge : 'Publisher-reported';
+  }
+
   function renderPackage(pkg) {
     var item = el('li', { className: 'package' });
 
     var name = pkg && pkg.name !== undefined && pkg.name !== null ? String(pkg.name) : '(unknown)';
-    item.appendChild(el('h3', { className: 'package-name', text: name }));
+    var heading = el('h3', { className: 'package-name', text: name });
+    if (pkg && pkg.version) {
+      heading.appendChild(el('span', { className: 'package-version', text: ' ' + String(pkg.version) }));
+    }
+    item.appendChild(heading);
+
+    if (pkg && pkg.license) {
+      item.appendChild(el('p', { className: 'package-license', text: 'License: ' + String(pkg.license) }));
+    }
 
     if (pkg && pkg.description) {
       item.appendChild(el('p', { className: 'package-description', text: String(pkg.description) }));
@@ -688,7 +552,9 @@ if (typeof document !== 'undefined') {
 
     if (pkg && pkg.repository) {
       var repo = el('p', { className: 'package-repository' });
-      repo.appendChild(el('span', { text: 'Repository: ' }));
+      repo.appendChild(el('span', { text: repositoryLabel() + ': ' }));
+      repo.appendChild(el('span', { className: 'badge', text: repositoryBadge() }));
+      repo.appendChild(document.createTextNode(' '));
       repo.appendChild(safeLink(pkg.repository, String(pkg.repository), 'package-repository-link'));
       item.appendChild(repo);
     }
@@ -700,7 +566,24 @@ if (typeof document !== 'undefined') {
       item.appendChild(home);
     }
 
+    if (pkg && pkg.name) {
+      item.appendChild(renderShortlistButton(pkg, name));
+    }
+
     return item;
+  }
+
+  function renderShortlistButton(pkg, name) {
+    var inList = isShortlisted(getState().shortlist, pkg);
+    var button = el('button', {
+      className: 'btn' + (inList ? '' : ' btn-primary'),
+      text: inList ? 'Remove from shortlist' : 'Add to shortlist',
+      attrs: { type: 'button', 'aria-pressed': inList ? 'true' : 'false', 'aria-label': (inList ? 'Remove ' : 'Add ') + name + (inList ? ' from' : ' to') + ' shortlist' }
+    });
+    button.addEventListener('click', function () {
+      toggleShortlist(pkg);
+    });
+    return button;
   }
 
   function clearChildren(node) {
@@ -876,7 +759,10 @@ if (typeof document !== 'undefined') {
       if (controller.signal.aborted) {
         return;
       }
-      renderResults(results);
+      setPackages(results);
+      showFailures(failures.map(function (failure) {
+        return { name: failure.name, reason: failure.message };
+      }));
       if (failures.length > 0) {
         var summary = failures.length + ' package(s) could not be loaded.';
         announce('Scan complete. ' + results.length + ' of ' + names.length + ' packages loaded. ' + summary);
@@ -905,6 +791,160 @@ if (typeof document !== 'undefined') {
   // Initialisation
   // ---------------------------------------------------------------------------
 
+  var controls = null;
+
+  function currentItems() {
+    var shortlist = getState().shortlist;
+    return getState().packages.map(function (pkg) {
+      return Object.assign({}, pkg, { selected: isShortlisted(shortlist, pkg) });
+    });
+  }
+
+  function refreshResults() {
+    if (controls) {
+      controls.apply();
+    } else {
+      renderResults(currentItems());
+    }
+  }
+
+  function initResultsControls() {
+    var mount = $('results-controls');
+    if (window.ResultsControls && mount) {
+      controls = new window.ResultsControls.ResultsControls({
+        container: mount,
+        getItems: currentItems,
+        onChange: function (items) {
+          // Nothing to show before the first scan, sample load or import.
+          if (items.length === 0 && getState().packages.length === 0) {
+            resetResults();
+            return;
+          }
+          renderResults(items);
+        }
+      });
+    }
+    appHooks.refreshResults = refreshResults;
+  }
+
+  function initShortlistActions() {
+    var sample = $('try-sample-data');
+    if (sample) {
+      sample.addEventListener('click', function () {
+        loadSampleData();
+        showFailures([]);
+        announce('Loaded fictional sample data. No network requests were made.');
+      });
+    }
+    var clear = $('clear-shortlist');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        clearShortlist();
+        var out = $('export-output');
+        if (out) {
+          out.textContent = '';
+        }
+      });
+    }
+    var exportJson = $('export-shortlist');
+    if (exportJson) {
+      exportJson.addEventListener('click', function () {
+        publishExport('json');
+      });
+    }
+    var exportCsv = $('export-shortlist-csv');
+    if (exportCsv) {
+      exportCsv.addEventListener('click', function () {
+        publishExport('csv');
+      });
+    }
+  }
+
+  var lastFailures = [];
+
+  function initCaveat() {
+    var target = $('metadata-caveat');
+    var caveat = window.AppCopy && window.AppCopy.metadataCaveat;
+    if (target && caveat) {
+      target.textContent = caveat.text + ' ' + caveat.installedVersionNote;
+    }
+  }
+
+  // Report JSON round-trips: export writes `items`, import reads it back.
+  function buildReportExport() {
+    return {
+      title: 'DependencyLens report',
+      generatedAt: new Date().toISOString(),
+      items: getState().packages,
+      failures: lastFailures
+    };
+  }
+
+  function showFailures(failures) {
+    lastFailures = failures;
+    window.ReportView.setReport({
+      packages: [],
+      lookups: failures.map(function (failure) {
+        return { name: failure.name, failed: true, reason: failure.reason || failure.message };
+      })
+    });
+  }
+
+  function loadImportedReport(data) {
+    var items = Array.isArray(data.items) ? data.items : [];
+    setPackages(items);
+    showFailures(Array.isArray(data.failures) ? data.failures : []);
+    announce('Imported "' + data.title + '" with ' + items.length + ' package(s). No network requests were made.');
+  }
+
+  function initReportImportExport() {
+    var mount = $('import-mount');
+    if (mount && window.ReportImport) {
+      var control = window.ReportImport.createImportControl({
+        errorContainer: $('import-error'),
+        onLoad: loadImportedReport
+      });
+      mount.appendChild(control.element);
+    }
+    var exportReport = $('export-report');
+    if (exportReport) {
+      exportReport.addEventListener('click', function () {
+        if (getState().packages.length === 0 && lastFailures.length === 0) {
+          announce('There is no report to export yet.');
+          return;
+        }
+        downloadText('report.json', JSON.stringify(buildReportExport(), null, 2), 'application/json');
+        announce('Report exported as JSON.');
+      });
+    }
+  }
+
+  function publishExport(format) {
+    var output = exportCurrentShortlist(format);
+    var target = $('export-output');
+    if (target) {
+      target.textContent = output;
+    }
+    if (getState().shortlist.length === 0) {
+      announce('The shortlist is empty; nothing to download.');
+      return;
+    }
+    downloadText('shortlist.' + format, output, format === 'csv' ? 'text/csv' : 'application/json');
+    announce('Exported ' + getState().shortlist.length + ' package(s) as ' + format.toUpperCase() + '.');
+  }
+
+  function downloadText(filename, text, mime) {
+    if (typeof Blob === 'undefined' || !URL.createObjectURL) {
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+    var link = el('a', { attrs: { href: url, download: filename } });
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  }
+
   function init() {
     ui.container = $('scan');
     ui.input = $('package-input');
@@ -931,7 +971,15 @@ if (typeof document !== 'undefined') {
     }
     if (ui.container) {
       ui.container.setAttribute('data-scan-status', 'idle');
+      ui.container.addEventListener('submit', function (event) {
+        event.preventDefault();
+      });
     }
+
+    initResultsControls();
+    initShortlistActions();
+    initReportImportExport();
+    initCaveat();
 
     if (ui.scanButton) {
       ui.scanButton.addEventListener('click', function (event) {

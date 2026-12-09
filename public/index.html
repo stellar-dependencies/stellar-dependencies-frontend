@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DependencyLens</title>
+    <meta
+      name="description"
+      content="See the open-source projects behind your JavaScript application and prepare a funding shortlist."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <h1 class="site-title">DependencyLens</h1>
+        <p class="muted">
+          Independent of Drips; no affiliation or funding guarantee.
+        </p>
+      </div>
+    </header>
+
+    <main class="container" id="main">
+      <section class="card" aria-labelledby="scan-heading">
+        <h2 id="scan-heading">Scan packages</h2>
+        <form id="scan" class="form-field" novalidate>
+          <label for="package-input">npm package names (separated by spaces or commas)</label>
+          <input id="package-input" type="text" autocomplete="off" placeholder="react, lodash, express" />
+          <p>
+            <button id="scan-button" class="btn btn-primary" type="submit">Scan</button>
+            <button id="cancel-button" class="btn" type="button" disabled>Cancel</button>
+            <button id="try-sample-data" class="btn" type="button">Try sample data</button>
+          </p>
+          <progress id="scan-progress" aria-label="Scan progress"></progress>
+          <p id="scan-status" class="muted"></p>
+        </form>
+        <p id="demo-label" class="badge badge-warning" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="results-heading">
+        <h2 id="results-heading">Results</h2>
+        <p id="metadata-caveat" class="muted"></p>
+        <p>
+          <span id="import-mount"></span>
+          <button id="export-report" class="btn" type="button">Export report JSON</button>
+        </p>
+        <p id="import-error" class="badge badge-danger" hidden></p>
+        <div id="results-controls"></div>
+        <ul id="results"></ul>
+        <div id="report"></div>
+      </section>
+
+      <section class="card" aria-labelledby="shortlist-heading">
+        <h2 id="shortlist-heading">Funding shortlist</h2>
+        <div id="shortlist"></div>
+        <p>
+          <button id="export-shortlist" class="btn btn-primary" type="button">Export JSON</button>
+          <button id="export-shortlist-csv" class="btn" type="button">Export CSV</button>
+          <button id="clear-shortlist" class="btn" type="button">Clear</button>
+        </p>
+        <pre id="export-output" aria-live="polite"></pre>
+      </section>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="copy.js"></script>
+    <script src="results-controls.js"></script>
+    <script src="import.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

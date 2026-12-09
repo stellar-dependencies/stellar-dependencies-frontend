@@ -414,9 +414,10 @@
   ResultsControls.prototype.refreshLicenseOptions = function () {
     var items = this.getItems();
     var licenses = collectLicenses(items);
-    var changed = licenses.length !== this._licenseOptions.length ||
+    var previous = this._licenseOptions;
+    var changed = licenses.length !== previous.length ||
       licenses.some(function (license, index) {
-        return license !== this._licenseOptions[index];
+        return license !== previous[index];
       });
     if (changed) {
       this._licenseOptions = licenses;
