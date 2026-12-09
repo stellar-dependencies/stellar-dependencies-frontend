@@ -91,3 +91,9 @@ test('toCsv supports a custom line ending', () => {
   const csv = toCsv([{ a: 1 }, { a: 2 }], { columns: ['a'], lineEnding: '\n' });
   assert.equal(csv, 'a\n1\n2');
 });
+
+test('toCsv can prefix a UTF-8 BOM', () => {
+  const csv = toCsv([{ a: 'é' }], { columns: ['a'], bom: true });
+  assert.equal(csv.charCodeAt(0), 0xfeff);
+  assert.equal(csv.slice(1), 'a\r\né');
+});

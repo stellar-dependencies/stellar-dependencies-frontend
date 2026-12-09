@@ -76,11 +76,13 @@ function serializeRow(row) {
  * @param {string[]} [options.headers] - Header row labels. Defaults to `columns`.
  * @param {boolean} [options.includeHeader=true] - Whether to emit a header row.
  * @param {string} [options.lineEnding='\r\n'] - Line separator between rows.
+ * @param {boolean} [options.bom=false] - Prefix a UTF-8 byte order mark so
+ *   Excel detects the encoding of non-ASCII content.
  * @returns {string} CSV content with CRLF line endings.
  */
 function toCsv(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : [];
-  const { includeHeader = true, lineEnding = '\r\n' } = options;
+  const { includeHeader = true, lineEnding = '\r\n', bom = false } = options;
 
   let columns = options.columns;
   if (!columns) {
@@ -107,7 +109,8 @@ function toCsv(entries, options = {}) {
     }
   }
 
-  return rows.join(lineEnding);
+  const body = rows.join(lineEnding);
+  return bom ? `\uFEFF${body}` : body;
 }
 
 export { toCsv, quoteField, serializeRow, neutralizeFormula };
