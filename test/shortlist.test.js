@@ -177,3 +177,11 @@ test('sample entries deduplicate cleanly', () => {
   const { entries } = loadSampleData();
   assert.equal(deduplicateShortlist(entries).length, entries.length);
 });
+
+test('sample data can be exported without a network', () => {
+  const rows = JSON.parse(exportShortlist(loadSampleData().entries));
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['sample-date-utils', 'sample-http-client', 'sample-logger']
+  );
+});
