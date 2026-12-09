@@ -2,19 +2,7 @@
   'use strict';
 
   var MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-
-  function getApiBaseUrl() {
-    if (typeof window !== 'undefined' && window.APP_CONFIG && window.APP_CONFIG.apiBaseUrl) {
-      return String(window.APP_CONFIG.apiBaseUrl).replace(/\/+$/, '');
-    }
-    return '';
-  }
-
-  function buildApiUrl(path) {
-    var base = getApiBaseUrl();
-    var normalizedPath = path.charAt(0) === '/' ? path : '/' + path;
-    return base + normalizedPath;
-  }
+  var MAX_REPORTED_ERRORS = 5;
 
   function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -63,11 +51,55 @@
       }
     }
 
-    if (data.items !== undefined && !Array.isArray(data.items)) {
-      errors.push('Invalid "items" field: expected an array.');
+    if (data.items !== undefined) {
+      if (!Array.isArray(data.items)) {
+        errors.push('Invalid "items" field: expected an array.');
+      } else {
+        for (var j = 0; j < data.items.length; j++) {
+          if (!isPlainObject(data.items[j])) {
+            errors.push('Item at index ' + j + ' is not an object.');
+          }
+        }
+      }
     }
 
     return errors;
+  }
+
+  /**
+   * Parse and validate report JSON text without touching the DOM.
+   *
+   * @param {string} text
+   * @returns {{ ok: true, data: object } | { ok: false, error: string }}
+   */
+  function parseReportText(text) {
+    var data;
+    // Editors and exporters sometimes prepend a UTF-8 BOM, which JSON.parse rejects.
+    text = String(text).replace(/^\uFEFF/, '');
+
+    if (text.trim() === '') {
+      return { ok: false, error: 'The selected file is empty.' };
+    }
+
+    try {
+      data = JSON.parse(text);
+    } catch (err) {
+      return { ok: false, error: 'The selected file is not valid JSON.' };
+    }
+
+    var errors = validateReport(data);
+    if (errors.length > 0) {
+      var shown = errors.slice(0, MAX_REPORTED_ERRORS);
+      if (errors.length > shown.length) {
+        shown.push('…and ' + (errors.length - shown.length) + ' more problem(s).');
+      }
+      return {
+        ok: false,
+        error: 'The selected file is not a valid report export:\n' + shown.join('\n')
+      };
+    }
+
+    return { ok: true, data: data };
   }
 
   function showError(container, message) {
@@ -87,9 +119,25 @@
     container.hidden = true;
   }
 
+  function formatMegabytes(bytes) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function describeSizeError(size) {
+    return (
+      'File is too large (' + formatMegabytes(size) + '). Maximum allowed size is ' +
+      formatMegabytes(MAX_FILE_SIZE) + '.'
+    );
+  }
+
   function handleFile(file, options) {
+    options = options || {};
     var errorContainer = options.errorContainer;
     var onLoad = options.onLoad;
+
+    if (typeof onLoad !== 'function') {
+      throw new Error('handleFile requires an onLoad callback.');
+    }
 
     clearError(errorContainer);
 
@@ -98,14 +146,7 @@
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      showError(
-        errorContainer,
-        'File is too large (' +
-          Math.round(file.size / 1024) +
-          ' KB). Maximum allowed size is ' +
-          Math.round(MAX_FILE_SIZE / 1024) +
-          ' KB.'
-      );
+      showError(errorContainer, describeSizeError(file.size));
       return;
     }
 
@@ -124,21 +165,12 @@
         return;
       }
 
-      try {
-        data = JSON.parse(text);
-      } catch (err) {
-        showError(errorContainer, 'The selected file is not valid JSON.');
+      var parsed = parseReportText(text);
+      if (!parsed.ok) {
+        showError(errorContainer, parsed.error);
         return;
       }
-
-      var errors = validateReport(data);
-      if (errors.length > 0) {
-        showError(
-          errorContainer,
-          'The selected file is not a valid report export:\n' + errors.join('\n')
-        );
-        return;
-      }
+      data = parsed.data;
 
       try {
         onLoad(data);
@@ -197,16 +229,14 @@
 
   var api = {
     MAX_FILE_SIZE: MAX_FILE_SIZE,
-    getApiBaseUrl: getApiBaseUrl,
-    buildApiUrl: buildApiUrl,
     validateReport: validateReport,
+    parseReportText: parseReportText,
+    describeSizeError: describeSizeError,
     handleFile: handleFile,
     createImportControl: createImportControl
   };
 
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = api;
-  } else {
-    window.ReportImport = api;
-  }
+  // Register on the global object (window in browsers) so the module also
+  // loads under Node for unit tests, where `window` does not exist.
+  globalThis.ReportImport = api;
 })();

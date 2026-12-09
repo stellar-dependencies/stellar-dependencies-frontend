@@ -9,9 +9,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check public/config.js && node --check public/app.js && node --check public/copy.js && node --check public/results-controls.js && node --check public/import.js",
-    "check:errors": "node --check public/config.js && node --check public/app.js && node --test test/error-classification.test.js",
-    "test": "node --test test/"
+    "check": "node --check server.js && node --check public/config.js && node --check public/api-url.js && node --check public/app.js && node --check public/copy.js && node --check public/csv.js && node --check public/import.js && node --check public/results-controls.js && node --check public/shortlist.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "license": "MIT"
 }

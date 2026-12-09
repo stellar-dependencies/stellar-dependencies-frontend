@@ -38,16 +38,12 @@
   };
 
   // Resolve the API base URL from the shared config (see public/config.js).
-  // No hardcoded hosts: the backend location is configurable without code changes.
+  // No hardcoded hosts: the backend location is configurable without code
+  // changes. An empty value means "same origin", which is a valid setup.
   function getApiBaseUrl() {
-    var cfg = global.AppConfig;
-    if (cfg && typeof cfg.apiBaseUrl === 'string' && cfg.apiBaseUrl) {
-      return cfg.apiBaseUrl;
-    }
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn(
-        'AppConfig.apiBaseUrl is not set; falling back to same-origin API calls.'
-      );
+    var cfg = global.DEPENDENCYLENS_CONFIG || global.AppConfig;
+    if (cfg && typeof cfg.apiBaseUrl === 'string') {
+      return cfg.apiBaseUrl.trim().replace(/\/+$/, '');
     }
     return '';
   }
@@ -61,7 +57,24 @@
     return base + suffix;
   }
 
+  // Offline demonstration copy. Keep in sync with DEMO_LABEL_TEXT in shortlist.js.
+  var sampleData = {
+    label: 'Demo: fictional sample data, not a real scan',
+    description:
+      'Sample packages and repository URLs are fictional. No network requests are made.'
+  };
+
+  // Caveat shown with every report: metadata describes the latest npm release.
+  var metadataCaveat = {
+    text:
+      "Package metadata comes from each package's latest npm release and may " +
+      'differ from the version you have installed.',
+    installedVersionNote: 'Installed version is shown when the backend provides it.'
+  };
+
   var copy = {
+    sampleData: sampleData,
+    metadataCaveat: metadataCaveat,
     repositoryMapping: repositoryMapping,
     getApiBaseUrl: getApiBaseUrl,
     apiUrl: apiUrl
@@ -94,11 +107,18 @@
     return result;
   }
 
+  // Match whole words/phrases only, so e.g. "unverified" or "ownership
+  // disclaimer" are not mistaken for claims of verification or ownership.
+  function containsTerm(text, term) {
+    var pattern = new RegExp('(^|[^a-z])' + term.replace(/ /g, '\\s+') + '([^a-z]|$)');
+    return pattern.test(text);
+  }
+
   function findForbiddenTerm(text) {
     var scrubbed = stripAllowedPhrases(text);
     for (var i = 0; i < FORBIDDEN_TERMS.length; i++) {
       var term = FORBIDDEN_TERMS[i];
-      if (scrubbed.indexOf(term) !== -1) {
+      if (containsTerm(scrubbed, term)) {
         return term;
       }
     }

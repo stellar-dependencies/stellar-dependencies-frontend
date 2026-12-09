@@ -16,7 +16,7 @@ This repository is one of three:
 - Report view with sorting (by name, license and version) and filtering (by license, repository mapping present, and selected state) to narrow large reports.
 - Per-package lookup failures are surfaced in the report view with their reasons, plus a failures-only filter, so no lookup failure is silently dropped.
 - Repository mappings are labeled as **publisher-reported** leads to review, not proof of verified ownership.
-- Report JSON and deduplicated shortlist JSON export.
+- Report JSON and deduplicated shortlist export as JSON or CSV. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with a single quote so spreadsheets do not run them as formulas.
 - Local report import: load a previously exported report JSON via a file picker. Import makes no network calls, validates the file structure, enforces a size cap, and shows clear errors for invalid files.
 - Clearly labeled offline demonstration (**Try sample data**). Demo packages and repository URLs are fictional.
 - Visible caveat in the report noting that package metadata comes from each package's latest npm release and may differ from the installed version; the installed version is shown when the backend provides it.
@@ -24,19 +24,29 @@ This repository is one of three:
 ## Project structure
 
 - `public/`: HTML, styles, browser logic and exports.
-- `scripts/serve.js`: zero-dependency local static server for `public/`.
+  - `config.js`: runtime configuration (`DEPENDENCYLENS_CONFIG.apiBaseUrl`).
+  - `api-url.js`: API base URL resolution and URL building.
+  - `shortlist.js`: pure shortlist helpers (dedupe, add/remove, JSON/CSV export, import parsing, offline sample data).
+  - `csv.js`: RFC 4180 CSV serialization with spreadsheet formula-injection protection.
+  - `copy.js`: shared UI wording, including a guard against implying verified ownership.
+  - `import.js`: local report JSON import and validation.
+- `server.js`: zero-dependency local static server for `public/`.
+- `test/`: unit tests, run with Node's built-in test runner.
 
 ```sh
 npm start       # serve public/ locally at http://localhost:3000
 npm run check   # JavaScript syntax check
+npm test        # run the unit tests
 ```
 
 ## Local development
 
 `npm start` runs a small static server written for Node 22 using only the standard library, so **no `npm install` is required**. It serves the contents of `public/` as the site root.
 
-- **Port.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`.
-- **Path traversal.** Request paths are resolved inside `public/`; any attempt to escape that directory (for example `../` sequences or encoded variants) is rejected with `403 Forbidden`.
+- **Listening.** Listens on port `3000` by default; set `PORT` to override, e.g. `PORT=8080 npm start`.
+- **Path traversal.** Request paths are resolved inside `public/`; any attempt to escape that directory (for example `../` sequences or encoded variants such as `..%2f`) is rejected with `403 Forbidden`.
+- **Headers.** Responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. `HEAD` requests return headers only.
+- **Port.** `PORT` must be an integer from 0 to 65535; invalid values fall back to `3000`. The server shuts down cleanly on `SIGINT`/`SIGTERM`.
 - **SPA fallback.** Unknown paths that do not map to a file are served `index.html` with `200 OK`, matching the production SPA fallback described under [Hosting](#hosting).
 
 Reports are returned by the backend to the requesting browser and are not persisted; export them to retain them, and use the local import to reload an export later.

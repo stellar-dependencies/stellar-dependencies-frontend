@@ -1,12 +1,25 @@
-'use strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { URL } = require('url');
+/**
+ * Parse a port number, falling back to the default for missing or invalid values.
+ *
+ * @param {string | undefined} value
+ * @param {number} [fallback=3000]
+ * @returns {number}
+ */
+export function parsePort(value, fallback = 3000) {
+  if (value === undefined || value === '') {
+    return fallback;
+  }
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 0 && port <= 65535 ? port : fallback;
+}
 
-const PORT = process.env.PORT || 3000;
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PORT = parsePort(process.env.PORT);
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -54,7 +67,7 @@ function sendError(res, statusCode, message) {
   res.end(body);
 }
 
-function sendFile(res, filePath) {
+function sendFile(req, res, filePath) {
   fs.stat(filePath, (statErr, stats) => {
     if (statErr || !stats.isFile()) {
       sendError(res, 404, 'Not Found');
@@ -66,6 +79,11 @@ function sendFile(res, filePath) {
       'Content-Length': stats.size,
       'Cache-Control': 'no-cache',
     });
+
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
 
     const stream = fs.createReadStream(filePath);
     stream.on('error', () => {
@@ -79,7 +97,7 @@ function sendFile(res, filePath) {
   });
 }
 
-function resolveSafePath(pathname) {
+function resolveSafePath(publicDir, pathname) {
   let decoded;
   try {
     decoded = decodeURIComponent(pathname);
@@ -93,9 +111,15 @@ function resolveSafePath(pathname) {
   }
 
   const normalized = decoded.replace(/\\/g, '/');
-  const resolved = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize('/' + normalized));
 
-  const relative = path.relative(PUBLIC_DIR, resolved);
+  // Reject any parent-directory segment outright instead of letting
+  // normalization silently clamp it, so traversal attempts get a 403.
+  if (normalized.split('/').includes('..')) {
+    return null;
+  }
+  const resolved = path.resolve(publicDir, '.' + path.posix.normalize('/' + normalized));
+
+  const relative = path.relative(publicDir, resolved);
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return null;
   }
@@ -103,7 +127,17 @@ function resolveSafePath(pathname) {
   return resolved;
 }
 
-const server = http.createServer((req, res) => {
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+};
+
+function handleRequest(publicDir, req, res) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    res.setHeader(name, value);
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     sendError(res, 405, 'Method Not Allowed');
@@ -119,7 +153,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const resolved = resolveSafePath(pathname);
+  const resolved = resolveSafePath(publicDir, pathname);
   if (resolved === null) {
     sendError(res, 403, 'Forbidden');
     return;
@@ -131,7 +165,7 @@ const server = http.createServer((req, res) => {
       const indexPath = path.join(resolved, 'index.html');
       fs.stat(indexPath, (indexErr, indexStats) => {
         if (!indexErr && indexStats.isFile()) {
-          sendFile(res, indexPath);
+          sendFile(req, res, indexPath);
         } else {
           sendError(res, 404, 'Not Found');
         }
@@ -140,23 +174,48 @@ const server = http.createServer((req, res) => {
     }
 
     if (!err && stats.isFile()) {
-      sendFile(res, resolved);
+      sendFile(req, res, resolved);
       return;
     }
 
     // SPA fallback: serve public/index.html for unknown paths.
-    const fallback = path.join(PUBLIC_DIR, 'index.html');
+    const fallback = path.join(publicDir, 'index.html');
     fs.stat(fallback, (fallbackErr, fallbackStats) => {
       if (!fallbackErr && fallbackStats.isFile()) {
-        sendFile(res, fallback);
+        sendFile(req, res, fallback);
       } else {
         sendError(res, 404, 'Not Found');
       }
     });
   });
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`Static server running at http://localhost:${PORT}/`);
-  console.log(`Serving files from ${PUBLIC_DIR}`);
-});
+/**
+ * Create the static file server without starting it.
+ *
+ * @param {{ publicDir?: string }} [options] Directory to serve (default `public/`).
+ * @returns {http.Server}
+ */
+export function createServer(options = {}) {
+  const publicDir = options.publicDir || PUBLIC_DIR;
+  return http.createServer((req, res) => handleRequest(publicDir, req, res));
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const server = createServer();
+  server.listen(PORT, () => {
+    console.log(`Static server running at http://localhost:${PORT}/`);
+    console.log(`Serving files from ${PUBLIC_DIR}`);
+  });
+
+  const shutdown = (signal) => {
+    console.log(`Received ${signal}, shutting down.`);
+    server.close(() => process.exit(0));
+    // Do not hang forever on lingering keep-alive connections.
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}

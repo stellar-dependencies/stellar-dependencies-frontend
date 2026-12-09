@@ -4,13 +4,29 @@
  * This file is loaded before the other browser scripts so that the values
  * defined here are available to the application at startup.
  *
- * API_BASE_URL
- *   Base URL of the backend API service. It may be an absolute URL
- *   (e.g. "https://api.example.com") or a path relative to the UI origin
- *   (e.g. "/api"). When left empty, the UI falls back to the same origin
- *   it was served from, preserving the previous behaviour.
+ * DEPENDENCYLENS_CONFIG.apiBaseUrl
+ *   Base URL of the backend API service, without a trailing slash. It may be
+ *   an absolute URL (e.g. "https://api.example.com") or a path relative to the
+ *   UI origin (e.g. "/api"). When left empty, the UI calls the API on the
+ *   same origin it was served from.
  *
  * To point the UI at a different backend, edit this value (or replace this
  * file during deployment) — no code change or rebuild is required.
  */
-window.API_BASE_URL = window.API_BASE_URL || "";
+(function (global) {
+  'use strict';
+
+  var existing = global.DEPENDENCYLENS_CONFIG || {};
+
+  var config = {
+    apiBaseUrl: typeof existing.apiBaseUrl === 'string' ? existing.apiBaseUrl : '',
+  };
+
+  global.DEPENDENCYLENS_CONFIG = config;
+
+  // Legacy aliases kept so older scripts keep working while they migrate to
+  // `DEPENDENCYLENS_CONFIG`.
+  global.API_BASE_URL = global.API_BASE_URL || config.apiBaseUrl;
+  global.AppConfig = global.AppConfig || config;
+  global.APP_CONFIG = global.APP_CONFIG || config;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -5,11 +5,12 @@
  * against spreadsheet formula injection.
  */
 
-const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@'];
+// OWASP also lists tab and carriage return as formula-trigger characters.
+const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r'];
 
 /**
  * Neutralize spreadsheet formula injection by prefixing cells whose first
- * character is one of `=`, `+`, `-`, or `@` with a single quote.
+ * character is one of `=`, `+`, `-`, `@`, tab or carriage return with a single quote.
  *
  * @param {string} value
  * @returns {string}
@@ -22,6 +23,23 @@ function neutralizeFormula(value) {
 }
 
 /**
+ * Convert a cell value to a string. Nested objects and arrays are written as
+ * JSON instead of the unhelpful `[object Object]`.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function stringifyValue(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
+/**
  * Quote a single CSV field per RFC 4180: wrap fields containing commas,
  * double quotes, or newlines in double quotes and double any internal quotes.
  *
@@ -29,7 +47,7 @@ function neutralizeFormula(value) {
  * @returns {string}
  */
 function quoteField(value) {
-  let str = value === null || value === undefined ? '' : String(value);
+  let str = stringifyValue(value);
   str = neutralizeFormula(str);
 
   if (/[",\r\n]/.test(str)) {
@@ -49,6 +67,25 @@ function serializeRow(row) {
 }
 
 /**
+ * Collect column keys from every object entry, in first-seen order, so that
+ * entries with differing keys do not lose data.
+ *
+ * @param {Array<*>} list
+ * @returns {string[]}
+ */
+function collectColumns(list) {
+  const seen = new Set();
+  for (const entry of list) {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      for (const key of Object.keys(entry)) {
+        seen.add(key);
+      }
+    }
+  }
+  return [...seen];
+}
+
+/**
  * Serialize shortlist entries to CSV.
  *
  * @param {Array<Object|Array<*>>} entries - Shortlist entries. Objects are
@@ -57,19 +94,16 @@ function serializeRow(row) {
  * @param {string[]} [options.columns] - Column keys/order for object entries.
  * @param {string[]} [options.headers] - Header row labels. Defaults to `columns`.
  * @param {boolean} [options.includeHeader=true] - Whether to emit a header row.
+ * @param {string} [options.lineEnding='\r\n'] - Line separator between rows.
+ * @param {boolean} [options.bom=false] - Prefix a UTF-8 byte order mark so
+ *   Excel detects the encoding of non-ASCII content.
  * @returns {string} CSV content with CRLF line endings.
  */
 function toCsv(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : [];
-  const { includeHeader = true } = options;
+  const { includeHeader = true, lineEnding = '\r\n', bom = false } = options;
 
-  let columns = options.columns;
-  if (!columns) {
-    const firstObject = list.find(
-      (entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
-    );
-    columns = firstObject ? Object.keys(firstObject) : [];
-  }
+  const columns = options.columns || collectColumns(list);
 
   const headers = options.headers || columns;
   const rows = [];
@@ -88,111 +122,8 @@ function toCsv(entries, options = {}) {
     }
   }
 
-  return rows.join('\r\n');
+  const body = rows.join(lineEnding);
+  return bom ? `\uFEFF${body}` : body;
 }
 
-module.exports = {
-  toCsv,
-  quoteField,
-  serializeRow,
-  neutralizeFormula,
-};
-```
-
-File: public/csv.test.js
-
-```js
-const test = require('node:test');
-const assert = require('node:assert');
-
-const { toCsv, quoteField, neutralizeFormula } = require('./csv');
-
-test('plain fields are not quoted', () => {
-  assert.strictEqual(quoteField('hello'), 'hello');
-  assert.strictEqual(quoteField('world 123'), 'world 123');
-});
-
-test('fields with commas are quoted', () => {
-  assert.strictEqual(quoteField('a,b'), '"a,b"');
-});
-
-test('fields with double quotes are quoted and quotes doubled', () => {
-  assert.strictEqual(quoteField('say "hi"'), '"say ""hi"""');
-});
-
-test('fields with newlines are quoted', () => {
-  assert.strictEqual(quoteField('line1\nline2'), '"line1\nline2"');
-  assert.strictEqual(quoteField('line1\r\nline2'), '"line1\r\nline2"');
-});
-
-test('neutralizes formula injection for =', () => {
-  assert.strictEqual(neutralizeFormula('=SUM(A1:A2)'), "'=SUM(A1:A2)");
-  assert.strictEqual(quoteField('=1+1'), "'=1+1");
-});
-
-test('neutralizes formula injection for +', () => {
-  assert.strictEqual(neutralizeFormula('+1'), "'+1");
-  assert.strictEqual(quoteField('+cmd'), "'+cmd");
-});
-
-test('neutralizes formula injection for -', () => {
-  assert.strictEqual(neutralizeFormula('-1'), "'-1");
-  assert.strictEqual(quoteField('-2+3'), "'-2+3");
-});
-
-test('neutralizes formula injection for @', () => {
-  assert.strictEqual(neutralizeFormula('@SUM'), "'@SUM");
-  assert.strictEqual(quoteField('@import'), "'@import");
-});
-
-test('neutralized injection fields are still quoted when needed', () => {
-  assert.strictEqual(quoteField('=a,b'), '"\'=a,b"');
-  assert.strictEqual(quoteField('=say "hi"'), '"\'=say ""hi"""');
-});
-
-test('toCsv emits header row and CRLF line endings', () => {
-  const csv = toCsv(
-    [
-      { name: 'Alice', score: 10 },
-      { name: 'Bob', score: 20 },
-    ],
-    { columns: ['name', 'score'] }
-  );
-  assert.strictEqual(csv, 'name,score\r\nAlice,10\r\nBob,20');
-});
-
-test('toCsv can omit header row', () => {
-  const csv = toCsv([{ name: 'Alice' }], {
-    columns: ['name'],
-    includeHeader: false,
-  });
-  assert.strictEqual(csv, 'Alice');
-});
-
-test('toCsv handles array entries', () => {
-  const csv = toCsv(
-    [
-      ['a', 'b,c'],
-      ['d', 'e'],
-    ],
-    { includeHeader: false }
-  );
-  assert.strictEqual(csv, 'a,"b,c"\r\nd,e');
-});
-
-test('toCsv protects against formula injection', () => {
-  const csv = toCsv(
-    [
-      { value: '=1+1' },
-      { value: '+1' },
-      { value: '-1' },
-      { value: '@x' },
-    ],
-    { columns: ['value'], includeHeader: false }
-  );
-  assert.strictEqual(csv, "'=1+1\r\n'+1\r\n'-1\r\n'@x");
-});
-
-test('toCsv handles empty input', () => {
-  assert.strictEqual(toCsv([]), '');
-});
+export { toCsv, quoteField, serializeRow, neutralizeFormula };
