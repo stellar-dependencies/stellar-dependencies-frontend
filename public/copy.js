@@ -57,7 +57,24 @@
     return base + suffix;
   }
 
+  // Offline demonstration copy. Keep in sync with DEMO_LABEL_TEXT in shortlist.js.
+  var sampleData = {
+    label: 'Demo: fictional sample data, not a real scan',
+    description:
+      'Sample packages and repository URLs are fictional. No network requests are made.'
+  };
+
+  // Caveat shown with every report: metadata describes the latest npm release.
+  var metadataCaveat = {
+    text:
+      "Package metadata comes from each package's latest npm release and may " +
+      'differ from the version you have installed.',
+    installedVersionNote: 'Installed version is shown when the backend provides it.'
+  };
+
   var copy = {
+    sampleData: sampleData,
+    metadataCaveat: metadataCaveat,
     repositoryMapping: repositoryMapping,
     getApiBaseUrl: getApiBaseUrl,
     apiUrl: apiUrl

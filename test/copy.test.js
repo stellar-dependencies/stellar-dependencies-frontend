@@ -65,3 +65,18 @@ test('apiUrl tolerates an empty path', () => {
   assert.equal(copy.apiUrl(''), '');
   assert.equal(copy.apiUrl(), '');
 });
+
+test('sample-data copy is clearly labeled as fictional', () => {
+  assert.match(copy.sampleData.label, /fictional/i);
+  assert.match(copy.sampleData.description, /fictional/i);
+});
+
+test('sample-data label matches the shortlist demo label', async () => {
+  const { DEMO_LABEL_TEXT } = await import('../public/shortlist.js');
+  assert.equal(copy.sampleData.label, DEMO_LABEL_TEXT);
+});
+
+test('metadata caveat mentions latest npm release and installed version', () => {
+  assert.match(copy.metadataCaveat.text, /latest npm release/);
+  assert.match(copy.metadataCaveat.installedVersionNote, /installed version/i);
+});
