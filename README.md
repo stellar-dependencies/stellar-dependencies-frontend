@@ -40,14 +40,14 @@ Click **Try sample data** to explore the UI offline. To scan real packages, run 
 
 ## Included features
 
-- Responsive interface, search and package selection.
-- Report view with sorting (by name, license and version) and filtering (by license, repository mapping present, and selected state) to narrow large reports.
-- Per-package lookup failures are surfaced in the report view with their reasons, plus a failures-only filter, so no lookup failure is silently dropped.
-- Repository mappings are labeled as **publisher-reported** leads to review, not proof of verified ownership.
-- Report JSON and deduplicated shortlist export as JSON or CSV. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with a single quote so spreadsheets do not run them as formulas.
-- Local report import: load a previously exported report JSON via a file picker. Import makes no network calls, validates the file structure, enforces a size cap, and shows clear errors for invalid files.
-- Clearly labeled offline demonstration (**Try sample data**). Demo packages and repository URLs are fictional.
-- Visible caveat in the report noting that package metadata comes from each package's latest npm release and may differ from the installed version; the installed version is shown when the backend provides it.
+- **Scan** npm package names through the backend, one lookup per package, with a progress bar and a cancel button.
+- **Sort and filter** results by name, license or version, and filter by license, whether a repository mapping is present, and whether the package is on the shortlist.
+- **Lookup failures** are listed with their reasons under *Lookup Failures*, with a failures-only toggle, so no failed lookup is silently dropped.
+- **Publisher-reported repositories.** Repository mappings are labeled as **publisher-reported** leads to review, not proof of verified ownership.
+- **Shortlist** with add/remove per package. Export it as deduplicated JSON or CSV (name and version). CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with a single quote so spreadsheets do not run them as formulas.
+- **Report JSON export and local import.** Import loads a previously exported report through a file picker. It makes no network calls, validates the file structure, enforces a 5 MB size cap, and shows clear errors for invalid files.
+- **Offline demonstration** (**Try sample data**), clearly labeled. Demo packages and repository URLs are fictional.
+- **Metadata caveat.** The page notes that package metadata comes from each package's latest npm release and may differ from the installed version; the installed version is shown when the backend provides it.
 
 ## Project structure
 
