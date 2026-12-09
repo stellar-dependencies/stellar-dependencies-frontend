@@ -67,6 +67,25 @@ function serializeRow(row) {
 }
 
 /**
+ * Collect column keys from every object entry, in first-seen order, so that
+ * entries with differing keys do not lose data.
+ *
+ * @param {Array<*>} list
+ * @returns {string[]}
+ */
+function collectColumns(list) {
+  const seen = new Set();
+  for (const entry of list) {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      for (const key of Object.keys(entry)) {
+        seen.add(key);
+      }
+    }
+  }
+  return [...seen];
+}
+
+/**
  * Serialize shortlist entries to CSV.
  *
  * @param {Array<Object|Array<*>>} entries - Shortlist entries. Objects are
@@ -84,13 +103,7 @@ function toCsv(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : [];
   const { includeHeader = true, lineEnding = '\r\n', bom = false } = options;
 
-  let columns = options.columns;
-  if (!columns) {
-    const firstObject = list.find(
-      (entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
-    );
-    columns = firstObject ? Object.keys(firstObject) : [];
-  }
+  const columns = options.columns || collectColumns(list);
 
   const headers = options.headers || columns;
   const rows = [];

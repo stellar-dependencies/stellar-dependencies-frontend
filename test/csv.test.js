@@ -97,3 +97,13 @@ test('toCsv can prefix a UTF-8 BOM', () => {
   assert.equal(csv.charCodeAt(0), 0xfeff);
   assert.equal(csv.slice(1), 'a\r\né');
 });
+
+test('inferred columns cover keys from every entry', () => {
+  const csv = toCsv([{ a: 1 }, { a: 2, b: 3 }]);
+  assert.equal(csv, 'a,b\r\n1,\r\n2,3');
+});
+
+test('custom headers replace column keys in the header row', () => {
+  const csv = toCsv([{ n: 'x' }], { columns: ['n'], headers: ['Name'] });
+  assert.equal(csv, 'Name\r\nx');
+});
