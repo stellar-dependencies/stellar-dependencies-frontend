@@ -16,7 +16,7 @@ This repository is one of three:
 - Report view with sorting (by name, license and version) and filtering (by license, repository mapping present, and selected state) to narrow large reports.
 - Per-package lookup failures are surfaced in the report view with their reasons, plus a failures-only filter, so no lookup failure is silently dropped.
 - Repository mappings are labeled as **publisher-reported** leads to review, not proof of verified ownership.
-- Report JSON and deduplicated shortlist JSON export.
+- Report JSON and deduplicated shortlist export as JSON or CSV. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with a single quote so spreadsheets do not run them as formulas.
 - Local report import: load a previously exported report JSON via a file picker. Import makes no network calls, validates the file structure, enforces a size cap, and shows clear errors for invalid files.
 - Clearly labeled offline demonstration (**Try sample data**). Demo packages and repository URLs are fictional.
 - Visible caveat in the report noting that package metadata comes from each package's latest npm release and may differ from the installed version; the installed version is shown when the backend provides it.
