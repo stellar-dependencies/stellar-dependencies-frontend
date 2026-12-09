@@ -131,8 +131,13 @@
   }
 
   function handleFile(file, options) {
+    options = options || {};
     var errorContainer = options.errorContainer;
     var onLoad = options.onLoad;
+
+    if (typeof onLoad !== 'function') {
+      throw new Error('handleFile requires an onLoad callback.');
+    }
 
     clearError(errorContainer);
 

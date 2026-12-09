@@ -97,3 +97,20 @@ test('describeSizeError reports sizes in megabytes', () => {
     'File is too large (7.3 MB). Maximum allowed size is 5.0 MB.'
   );
 });
+
+test('handleFile requires an onLoad callback', () => {
+  assert.throws(() => importer.handleFile(null), /onLoad/);
+  assert.throws(() => importer.handleFile(null, {}), /onLoad/);
+});
+
+test('handleFile rejects oversized files without reading them', () => {
+  const container = { hidden: true, textContent: '', setAttribute() {} };
+  let loaded = false;
+  importer.handleFile(
+    { size: importer.MAX_FILE_SIZE + 1 },
+    { errorContainer: container, onLoad: () => { loaded = true; } }
+  );
+  assert.equal(loaded, false);
+  assert.equal(container.hidden, false);
+  assert.match(container.textContent, /too large/);
+});
