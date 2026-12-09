@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createServer } from '../server.js';
+import { createServer, parsePort } from '../server.js';
 
 let dir;
 let server;
@@ -91,4 +91,15 @@ test('sends baseline security headers on files and errors', async () => {
   }
   const denied = await fetch(`${base}/`, { method: 'DELETE' });
   assert.equal(denied.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('parsePort accepts valid ports and falls back otherwise', () => {
+  assert.equal(parsePort('8080'), 8080);
+  assert.equal(parsePort(undefined), 3000);
+  assert.equal(parsePort(''), 3000);
+  assert.equal(parsePort('abc'), 3000);
+  assert.equal(parsePort('70000'), 3000);
+  assert.equal(parsePort('-1'), 3000);
+  assert.equal(parsePort('1.5'), 3000);
+  assert.equal(parsePort('abc', 4000), 4000);
 });

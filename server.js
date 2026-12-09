@@ -3,7 +3,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PORT = process.env.PORT || 3000;
+/**
+ * Parse a port number, falling back to the default for missing or invalid values.
+ *
+ * @param {string | undefined} value
+ * @param {number} [fallback=3000]
+ * @returns {number}
+ */
+export function parsePort(value, fallback = 3000) {
+  if (value === undefined || value === '') {
+    return fallback;
+  }
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 0 && port <= 65535 ? port : fallback;
+}
+
+const PORT = parsePort(process.env.PORT);
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 
 const MIME_TYPES = {
