@@ -101,7 +101,7 @@ function resolveSafePath(pathname) {
   return resolved;
 }
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     sendError(res, 405, 'Method Not Allowed');
@@ -152,9 +152,23 @@ const server = http.createServer((req, res) => {
       }
     });
   });
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`Static server running at http://localhost:${PORT}/`);
-  console.log(`Serving files from ${PUBLIC_DIR}`);
-});
+/**
+ * Create the static file server without starting it.
+ *
+ * @returns {http.Server}
+ */
+export function createServer() {
+  return http.createServer(handleRequest);
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const server = createServer();
+  server.listen(PORT, () => {
+    console.log(`Static server running at http://localhost:${PORT}/`);
+    console.log(`Serving files from ${PUBLIC_DIR}`);
+  });
+}
