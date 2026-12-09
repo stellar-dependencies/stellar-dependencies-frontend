@@ -91,6 +91,12 @@ function resolveSafePath(publicDir, pathname) {
   }
 
   const normalized = decoded.replace(/\\/g, '/');
+
+  // Reject any parent-directory segment outright instead of letting
+  // normalization silently clamp it, so traversal attempts get a 403.
+  if (normalized.split('/').includes('..')) {
+    return null;
+  }
   const resolved = path.resolve(publicDir, '.' + path.posix.normalize('/' + normalized));
 
   const relative = path.relative(publicDir, resolved);

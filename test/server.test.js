@@ -50,3 +50,27 @@ test('rejects non-GET/HEAD methods with 405', async () => {
   assert.equal(res.status, 405);
   assert.equal(res.headers.get('allow'), 'GET, HEAD');
 });
+
+async function rawGet(rawPath) {
+  const http = await import('node:http');
+  const { port } = server.address();
+  return new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port, path: rawPath }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
+      })
+      .on('error', reject);
+  });
+}
+
+test('rejects encoded path traversal with 403', async () => {
+  assert.equal(await rawGet('/..%2fpackage.json'), 403);
+  assert.equal(await rawGet('/%2e%2e%2fpackage.json'), 403);
+  assert.equal(await rawGet('/a/..%5c..%5cpackage.json'), 403);
+});
+
+test('rejects null bytes and malformed escapes with 403', async () => {
+  assert.equal(await rawGet('/app.js%00.png'), 403);
+  assert.equal(await rawGet('/%E0%A4%A'), 403);
+});
