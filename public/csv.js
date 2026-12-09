@@ -91,9 +91,4 @@ function toCsv(entries, options = {}) {
   return rows.join('\r\n');
 }
 
-module.exports = {
-  toCsv,
-  quoteField,
-  serializeRow,
-  neutralizeFormula,
-};
+export { toCsv, quoteField, serializeRow, neutralizeFormula };
