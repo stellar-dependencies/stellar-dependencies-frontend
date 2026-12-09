@@ -187,7 +187,36 @@ function parseShortlist(jsonText) {
   return { ok: true, items: deduplicateShortlist(items), skipped };
 }
 
+/** Canonical label shown whenever the offline demo data is displayed. */
+const DEMO_LABEL_TEXT = 'Demo: fictional sample data, not a real scan';
+
+/**
+ * Fictional demonstration packages. Names and repository URLs are invented
+ * and use the reserved `.invalid` TLD so they can never resolve.
+ */
+const SAMPLE_PACKAGES = Object.freeze([
+  { name: 'sample-http-client', version: '2.4.1', license: 'MIT', repository: 'https://example.invalid/sample-http-client' },
+  { name: 'sample-date-utils', version: '1.9.0', license: 'Apache-2.0', repository: 'https://example.invalid/sample-date-utils' },
+  { name: 'sample-logger', version: '0.8.3', license: 'ISC', repository: '' },
+]);
+
+/**
+ * Load the offline demonstration data. Purely local: it performs no network
+ * access and always reports a visible demo label.
+ *
+ * @returns {{ entries: Array<object>, demoLabel: { text: string, visible: boolean } }}
+ */
+function loadSampleData() {
+  return {
+    entries: SAMPLE_PACKAGES.map((pkg) => ({ ...pkg })),
+    demoLabel: { text: DEMO_LABEL_TEXT, visible: true },
+  };
+}
+
 export {
+  DEMO_LABEL_TEXT,
+  SAMPLE_PACKAGES,
+  loadSampleData,
   parseShortlist,
   shortlistKey,
   deduplicateShortlist,

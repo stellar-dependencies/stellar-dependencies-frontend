@@ -10,6 +10,9 @@ import {
   toggleShortlistItem,
   isShortlisted,
   parseShortlist,
+  loadSampleData,
+  DEMO_LABEL_TEXT,
+  SAMPLE_PACKAGES,
 } from '../public/shortlist.js';
 
 test('shortlistKey combines name and version', () => {
@@ -134,4 +137,43 @@ test('parseShortlist skips entries without a name and dedupes', () => {
   assert.equal(parsed.ok, true);
   assert.equal(parsed.items.length, 1);
   assert.equal(parsed.skipped, 3);
+});
+
+test('sample-data flow makes zero fetch calls and shows the demo label', () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = () => {
+    calls += 1;
+    throw new Error('fetch must not be called during the offline demo');
+  };
+  try {
+    const result = loadSampleData();
+    assert.equal(calls, 0);
+    assert.ok(result.entries.length > 0);
+    assert.equal(result.demoLabel.visible, true);
+    assert.equal(result.demoLabel.text, DEMO_LABEL_TEXT);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('sample packages are clearly fictional and use non-resolvable URLs', () => {
+  assert.match(DEMO_LABEL_TEXT, /demo|fictional|sample/i);
+  for (const pkg of SAMPLE_PACKAGES) {
+    assert.match(pkg.name, /^sample-/);
+    if (pkg.repository) {
+      assert.match(pkg.repository, /^https:\/\/example\.invalid\//);
+    }
+  }
+});
+
+test('loadSampleData returns copies so callers cannot mutate the fixtures', () => {
+  const first = loadSampleData();
+  first.entries[0].name = 'changed';
+  assert.notEqual(loadSampleData().entries[0].name, 'changed');
+});
+
+test('sample entries deduplicate cleanly', () => {
+  const { entries } = loadSampleData();
+  assert.equal(deduplicateShortlist(entries).length, entries.length);
 });
